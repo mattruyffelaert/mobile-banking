@@ -7,7 +7,10 @@ import { fileURLToPath } from 'node:url';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const specDir = join(root, 'specs/features');
-const testDirs = [join(root, 'apps/api/test')];
+const testDirs = {
+  api: join(root, 'apps/api/test'),
+  mobile: join(root, 'apps/mobile/__tests__'),
+};
 
 function walk(dir) {
   return readdirSync(dir).flatMap((f) => {
@@ -16,7 +19,16 @@ function walk(dir) {
   });
 }
 
-const testText = testDirs.flatMap(walk).filter((f) => /\.test\.tsx?$/.test(f)).map((f) => readFileSync(f, 'utf8')).join('\n');
+const testTextByTier = Object.fromEntries(
+  Object.entries(testDirs).map(([tier, dir]) => [
+    tier,
+    walk(dir)
+      .filter((f) => /\.test\.tsx?$/.test(f))
+      .map((f) => readFileSync(f, 'utf8'))
+      .join('\n'),
+  ]),
+);
+const references = (text, id) => new RegExp(`['"\`]${id}[:\\s]`).test(text);
 
 let missing = 0;
 let checked = 0;
@@ -28,18 +40,23 @@ for (const file of readdirSync(specDir).filter((f) => f.endsWith('.md')).sort())
     console.log(`- ${file}: ${status} (${ids.length} requirements, not enforced yet)`);
     continue;
   }
-  const uncovered = ids.filter((id) => !new RegExp(`['"\`]${id}[:\\s]`).test(testText));
+  const coveredBy = Object.fromEntries(
+    Object.entries(testTextByTier).map(([tier, testText]) => [tier, ids.filter((id) => references(testText, id))]),
+  );
+  const uncovered = ids.filter((id) => !Object.values(coveredBy).some((covered) => covered.includes(id)));
+  const byTier = Object.entries(coveredBy).map(([tier, covered]) => `${tier} ${covered.length}`).join(', ');
   checked += ids.length;
   if (uncovered.length) {
     missing += uncovered.length;
-    console.log(`✗ ${file}: no test references ${uncovered.join(', ')}`);
+    console.log(`✗ ${file}: no test references ${uncovered.join(', ')} (${byTier})`);
   } else {
-    console.log(`✓ ${file}: ${ids.length}/${ids.length} requirements covered`);
+    console.log(`✓ ${file}: ${ids.length}/${ids.length} requirements covered (${byTier})`);
   }
 }
 
 if (missing) {
-  console.error(`\nSpec coverage failed: ${missing} requirement(s) in Implemented specs have no test. Add tests named '<ID>: ...' in ${relative(root, testDirs[0])}, or set the spec Status back to Approved.`);
+  const dirs = Object.values(testDirs).map((d) => relative(root, d)).join(' or ');
+  console.error(`\nSpec coverage failed: ${missing} requirement(s) in Implemented specs have no test. Add tests named '<ID>: ...' in ${dirs}, or set the spec Status back to Approved.`);
   process.exit(1);
 }
 console.log(`\nSpec coverage OK (${checked} requirements checked).`);
