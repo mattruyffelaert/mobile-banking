@@ -45,23 +45,37 @@ export async function checkPasswordWithLockout(user: User | null, password: stri
   }
   const now = new Date();
   if (user.lockedUntil && user.lockedUntil > now) throw errors.locked(user.lockedUntil);
+  const lockUntil = new Date(now.getTime() + config.lockMinutes * 60_000);
+
+  // Count the attempt before checking the password. The conditional update is atomic, so
+  // concurrent attempts can't all pass a stale lock check: at most maxFailedLogins passwords
+  // are checked before the lock applies, however many requests arrive at once.
+  const notLocked = { OR: [{ lockedUntil: null }, { lockedUntil: { lte: now } }] };
+  const reserved = await prisma.user.updateMany({
+    where: { id: user.id, failedLogins: { lt: config.maxFailedLogins }, ...notLocked },
+    data: { failedLogins: { increment: 1 } },
+  });
+  if (reserved.count === 0) {
+    // Either a lock is active, or all attempts are used up without one (checks still in
+    // flight, or a request that died before recording its result). Store the lock in the
+    // second case so it always expires after lockMinutes.
+    await prisma.user.updateMany({
+      where: { id: user.id, failedLogins: { gte: config.maxFailedLogins }, ...notLocked },
+      data: { failedLogins: 0, lockedUntil: lockUntil },
+    });
+    const current = await prisma.user.findUniqueOrThrow({ where: { id: user.id } });
+    throw errors.locked(current.lockedUntil ?? lockUntil);
+  }
 
   const ok = await bcrypt.compare(password, user.passwordHash);
   if (!ok) {
-    const updated = await prisma.user.update({
-      where: { id: user.id },
-      data: { failedLogins: { increment: 1 } },
+    const locked = await prisma.user.updateMany({
+      where: { id: user.id, failedLogins: { gte: config.maxFailedLogins }, ...notLocked },
+      data: { failedLogins: 0, lockedUntil: lockUntil },
     });
-    if (updated.failedLogins >= config.maxFailedLogins) {
-      const lockedUntil = new Date(now.getTime() + config.lockMinutes * 60_000);
-      await prisma.user.update({ where: { id: user.id }, data: { failedLogins: 0, lockedUntil } });
-      throw errors.locked(lockedUntil);
-    }
+    if (locked.count > 0) throw errors.locked(lockUntil);
     throw errors.invalidCredentials();
   }
 
-  if (user.failedLogins !== 0 || user.lockedUntil) {
-    return prisma.user.update({ where: { id: user.id }, data: { failedLogins: 0, lockedUntil: null } });
-  }
-  return user;
+  return prisma.user.update({ where: { id: user.id }, data: { failedLogins: 0, lockedUntil: null } });
 }

@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import { api, auth, registerUser } from './helpers.js';
 import { prisma } from '../src/db.js';
@@ -75,6 +76,78 @@ describe('Authentication (specs/features/001-authentication.md)', () => {
     for (let i = 0; i < 4; i++) {
       expect((await api().post('/auth/login').send({ email: u.email, password: 'Wrong1234' })).status).toBe(401);
     }
+  });
+
+  it('AUTH-6: a burst of 20 concurrent wrong logins checks at most 5 passwords and locks the account', async () => {
+    const u = await registerUser();
+    const { passwordHash } = await prisma.user.findUniqueOrThrow({ where: { email: u.email } });
+    const spy = vi.spyOn(bcrypt, 'compare');
+    try {
+      const res = await Promise.all(
+        Array.from({ length: 20 }, (_, i) => api().post('/auth/login').send({ email: u.email, password: `Wrong${i}x` })),
+      );
+      expect(spy.mock.calls.filter((c) => c[1] === passwordHash).length).toBeLessThanOrEqual(5);
+      expect(res.every((r) => r.status === 401 || r.status === 423)).toBe(true);
+    } finally {
+      spy.mockRestore();
+    }
+    const correct = await api().post('/auth/login').send({ email: u.email, password: u.password });
+    expect(correct.status).toBe(423);
+    expect(correct.body.error.code).toBe('ACCOUNT_LOCKED');
+  });
+
+  it('AUTH-6: the right password is refused while 5 wrong attempts are still being checked', async () => {
+    const u = await registerUser();
+    const { passwordHash } = await prisma.user.findUniqueOrThrow({ where: { email: u.email } });
+    // Hold every check against this user's hash open until released, so the race is deterministic.
+    const realCompare = bcrypt.compare.bind(bcrypt);
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    let checks = 0;
+    const spy = vi.spyOn(bcrypt, 'compare').mockImplementation((async (pw: string, hash: string) => {
+      if (hash === passwordHash) {
+        checks++;
+        await gate;
+      }
+      return realCompare(pw, hash);
+    }) as typeof bcrypt.compare);
+    try {
+      const wrong = Array.from({ length: 10 }, (_, i) =>
+        api().post('/auth/login').send({ email: u.email, password: `Wrong${i}x` }).then((r) => r),
+      );
+      await vi.waitFor(() => expect(checks).toBe(5), { timeout: 5000 });
+      const correct = api().post('/auth/login').send({ email: u.email, password: u.password }).then((r) => r);
+      // Without the fix the correct password is checked too and would wait on the gate.
+      await new Promise((r) => setTimeout(r, 300));
+      release();
+      const [correctRes, wrongRes] = await Promise.all([correct, Promise.all(wrong)]);
+
+      expect(checks).toBe(5);
+      expect(correctRes.status).toBe(423);
+      expect(correctRes.body.error.code).toBe('ACCOUNT_LOCKED');
+      // The 5 checked attempts fail with 401; the lock is stored by the first request refused a slot.
+      expect(wrongRes.filter((r) => r.status === 401)).toHaveLength(5);
+      expect(wrongRes.filter((r) => r.status === 423)).toHaveLength(5);
+    } finally {
+      release();
+      spy.mockRestore();
+    }
+    const user = await prisma.user.findUniqueOrThrow({ where: { email: u.email } });
+    expect(user.lockedUntil!.getTime()).toBeGreaterThan(Date.now() + 14 * 60_000);
+  });
+
+  it('AUTH-6: used-up attempts with no stored lock become a normal 15-minute lock', async () => {
+    const u = await registerUser();
+    // As if the request holding the 5th attempt died before recording its result.
+    await prisma.user.update({ where: { email: u.email }, data: { failedLogins: 5, lockedUntil: null } });
+    const refused = await api().post('/auth/login').send({ email: u.email, password: u.password });
+    expect(refused.status).toBe(423);
+    const locked = await prisma.user.findUniqueOrThrow({ where: { email: u.email } });
+    const minutes = (locked.lockedUntil!.getTime() - Date.now()) / 60_000;
+    expect(minutes).toBeGreaterThan(14);
+    expect(minutes).toBeLessThanOrEqual(15);
+    await prisma.user.update({ where: { email: u.email }, data: { lockedUntil: new Date(Date.now() - 1000) } });
+    expect((await api().post('/auth/login').send({ email: u.email, password: u.password })).status).toBe(200);
   });
 
   it('AUTH-6: lock expires after the lock window', async () => {
