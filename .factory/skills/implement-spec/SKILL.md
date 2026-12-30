@@ -30,8 +30,9 @@ description: Implement an Approved MobileBank spec end to end (data, API, mobile
    API calls in `src/lib/api.ts`. Follow `apps/mobile/AGENTS.md` (Expo Router, agent-cli).
 6. **Contract**: make `specs/api/openapi.yaml` match what you built.
 7. **Checks**: after step 8, run `scripts/check-all.sh`. Every check must pass. It runs the
-   API and mobile checks, spec coverage (only passing tests count) and the migration rules.
-   Put its output in the PR description.
+   same gates as CI: the API and mobile checks, spec coverage (only passing tests count) and
+   the migration rules. CI reruns them on the PR, and the work is done when CI is green there;
+   adding the `check-all.sh` output to the PR description is optional.
 8. Set the spec Status to `Implemented` and add a line to `specs/CHANGELOG.md`.
 9. Run the `banking-reviewer` droid on the diff and fix confirmed findings.
 10. For UI changes, open the web preview and exercise the new flow before reporting done.

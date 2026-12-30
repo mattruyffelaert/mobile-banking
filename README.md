@@ -40,9 +40,10 @@ Kubernetes: see `infra/k8s/` (`kubectl apply -k infra/k8s`).
 
 ```bash
 scripts/setup-worktree.sh   # once per clone or worktree: dependencies, .env, Postgres
-scripts/check-all.sh        # every merge gate, with a summary to paste into the PR
+scripts/check-all.sh        # the CI gates, run locally, with a summary
 ```
 
-`check-all.sh` runs the API typecheck, tests (real Postgres, one database per checkout) and
+CI (`.github/workflows/ci.yml`) runs on every PR and every push to `main`; a PR is ready when
+CI is green. `check-all.sh` runs the same gates locally: the API typecheck, tests (real Postgres, one database per checkout) and
 build, the mobile typecheck, lint, tests and web build, spec coverage (only passing tests count) and the
 migration rules (`scripts/check-migrations.mjs`).

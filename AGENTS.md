@@ -15,8 +15,11 @@ Workflow for any change:
    header fails the test that produced it.
 3. Implement in `apps/api` (and `apps/mobile` if user-facing).
 4. Add tests that name the requirement IDs they cover, e.g. `it('TXN-3: rejects overdraft')`.
-5. Run `scripts/check-all.sh`. Every check must pass; paste its output into the PR as evidence
-   (GitHub Actions does not run on this repository, so this script is the merge gate).
+5. Run `scripts/check-all.sh` before pushing. It runs the same gates as CI, locally. CI
+   (`.github/workflows/ci.yml`) runs on every PR and every push to `main`, and a change is done
+   when CI is green on its PR. Pasting the `check-all.sh` output into the PR is optional.
+   PR auto-fix wakes a PR's agent only when a *required* check fails, and `main` has no
+   required checks yet, so a red CI run wakes no one: check `gh pr checks <n>` yourself.
 6. Mark the spec status `Implemented` and add a line to `specs/CHANGELOG.md`.
 
 ## Layout
@@ -31,7 +34,7 @@ Workflow for any change:
 ## Commands
 - Start Postgres (Droid Computer): `sudo service postgresql start`
 - Set up a fresh clone or worktree: `scripts/setup-worktree.sh` (or `--link-from <other checkout>` to reuse its node_modules)
-- All merge gates: `scripts/check-all.sh` (opt in to running it on every push: `git config core.hooksPath .githooks`)
+- All CI gates, locally: `scripts/check-all.sh` (opt in to running it on every push: `git config core.hooksPath .githooks`)
 - API install: `cd apps/api && npm ci`
 - Migrate: `cd apps/api && npx prisma migrate deploy`
 - New migration: `cd apps/api && npx prisma migrate dev --name <change>`

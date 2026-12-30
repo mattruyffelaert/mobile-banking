@@ -14,10 +14,8 @@
 - [ ] API change: `specs/api/openapi.yaml` updated
 - [ ] UI change: screenshots or a short video below
 - [ ] `banking-reviewer` run on the diff (money, auth or data changes)
+- [ ] CI is green on this PR
 
 ## Evidence
-GitHub Actions doesn't run on this repository, so paste the full output of `scripts/check-all.sh` here.
-
-```
-(paste scripts/check-all.sh output)
-```
+<!-- CI runs every gate on this PR. For a bug fix, paste the failing-before test output.
+Optional: the output of scripts/check-all.sh. -->

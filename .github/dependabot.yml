@@ -2,8 +2,7 @@
 # - Minor and patch updates come as one grouped PR per ecosystem.
 # - Major versions are ignored here. Each one is tracked as an issue labeled `dependencies`
 #   and upgraded on purpose in its own PR.
-# GitHub Actions doesn't run on this repository, so run scripts/check-all.sh on a
-# Dependabot branch before merging it.
+# CI runs on Dependabot PRs like any other: merge one when its checks are green.
 version: 2
 updates:
   - package-ecosystem: npm
