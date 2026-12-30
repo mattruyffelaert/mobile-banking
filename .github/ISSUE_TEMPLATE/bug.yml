@@ -1,0 +1,45 @@
+name: Bug
+description: Something the app or API does that contradicts a spec, or that loses, leaks or blocks money or access.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Severity, set as a `sev:` label when triaging:
+        - **sev:high**: money, balances or authentication can be wrong or bypassed. Fixed before anything else merges.
+        - **sev:medium**: security hardening, data exposure or a spec mismatch with real user impact. Planned in the next batch.
+        - **sev:low**: edge cases, error shapes, docs and contract gaps. Fixed when the area is touched.
+  - type: input
+    id: requirement
+    attributes:
+      label: Requirement IDs
+      description: The spec requirements this breaks, e.g. TXN-7. Write "none" if no spec covers it (that is a spec gap too).
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happens
+      description: Include the request and response, or the screen.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What the spec says should happen
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: How to reproduce
+      description: Steps, a curl command, or a failing test named by requirement ID.
+    validations:
+      required: true
+  - type: dropdown
+    id: severity
+    attributes:
+      label: Suggested severity
+      options: ["sev:high", "sev:medium", "sev:low", "not sure"]
+    validations:
+      required: true

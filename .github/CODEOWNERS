@@ -1,0 +1,11 @@
+# Paths where a change needs the owner's eyes even when the diff looks small.
+# Review requests only; nothing is required until the repo has a separate identity for agents.
+/specs/                         @mattruyffelaert
+/apps/api/prisma/migrations/    @mattruyffelaert
+/apps/api/prisma/schema.prisma  @mattruyffelaert
+/apps/api/src/accounts/         @mattruyffelaert
+/apps/api/src/auth/             @mattruyffelaert
+/.github/                       @mattruyffelaert
+/.factory/                      @mattruyffelaert
+/AGENTS.md                      @mattruyffelaert
+/infra/                         @mattruyffelaert
