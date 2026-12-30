@@ -1,7 +1,8 @@
 import request from 'supertest';
 import { createApp } from '../src/app.js';
+import { withContractCheck } from './contract.js';
 
-export const app = createApp();
+export const app = withContractCheck(createApp());
 export const api = () => request(app);
 
 let counter = 0;
