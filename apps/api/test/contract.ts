@@ -57,7 +57,10 @@ export function loadContract(source = readFileSync(specPath, 'utf8')) {
   addFormats(ajv);
   ajv.addSchema(spec, 'openapi');
 
-  const operations: Operation[] = Object.entries(spec.paths as Json).flatMap(([template, item]) =>
+  // A path with its own `servers` (such as /metrics on the metrics port) is not served by the API app.
+  const operations: Operation[] = Object.entries(spec.paths as Json)
+    .filter(([, item]) => !(item as Json).servers)
+    .flatMap(([template, item]) =>
     Object.entries(item as Json)
       .filter(([method]) => ['get', 'post', 'put', 'patch', 'delete'].includes(method))
       .map(([method, op]) => ({
