@@ -1,0 +1,9 @@
+# kubectl apply -k infra/k8s   (create the real secret first; see secret.example.yaml)
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: mobilebank
+resources:
+  - namespace.yaml
+  - postgres.yaml
+  - migrate-job.yaml
+  - api.yaml

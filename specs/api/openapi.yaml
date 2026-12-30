@@ -1,0 +1,241 @@
+openapi: 3.1.0
+info:
+  title: MobileBank API
+  version: 1.0.0
+  description: |
+    Application tier of MobileBank. This file is the contract between apps/mobile and apps/api.
+    Requirement IDs (AUTH-*, SET-*, TXN-*) point to specs/features/*.md.
+servers:
+  - url: http://localhost:4000
+security:
+  - bearer: []
+paths:
+  /health:
+    get:
+      security: []
+      summary: Liveness + DB check
+      responses: { '200': { description: OK } }
+  /auth/register:
+    post:
+      security: []
+      summary: Register a user and open a checking account (AUTH-1..3)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email: { type: string, format: email }
+                password: { type: string, minLength: 8, maxLength: 128 }
+                displayName: { type: string, minLength: 1, maxLength: 50 }
+      responses:
+        '201': { $ref: '#/components/responses/Session' }
+        '400': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+  /auth/login:
+    post:
+      security: []
+      summary: Log in (AUTH-4..6)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email: { type: string, format: email }
+                password: { type: string }
+      responses:
+        '200': { $ref: '#/components/responses/Session' }
+        '401': { $ref: '#/components/responses/Error' }
+        '423': { $ref: '#/components/responses/Error' }
+  /me:
+    get:
+      summary: Current user (AUTH-9)
+      responses:
+        '200': { $ref: '#/components/responses/UserOnly' }
+        '401': { $ref: '#/components/responses/Error' }
+  /me/email:
+    patch:
+      summary: Change login email (SET-1, SET-2, SET-4)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [newEmail, currentPassword]
+              properties:
+                newEmail: { type: string, format: email }
+                currentPassword: { type: string }
+      responses:
+        '200': { $ref: '#/components/responses/UserOnly' }
+        '401': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '423': { $ref: '#/components/responses/Error' }
+  /me/password:
+    patch:
+      summary: Change password; returns a fresh token (SET-3..5)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [currentPassword, newPassword]
+              properties:
+                currentPassword: { type: string }
+                newPassword: { type: string, minLength: 8, maxLength: 128 }
+      responses:
+        '200': { $ref: '#/components/responses/Session' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '423': { $ref: '#/components/responses/Error' }
+  /me/profile:
+    patch:
+      summary: Update display name (SET-6)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [displayName]
+              properties:
+                displayName: { type: string, minLength: 1, maxLength: 50 }
+      responses:
+        '200': { $ref: '#/components/responses/UserOnly' }
+        '400': { $ref: '#/components/responses/Error' }
+  /accounts:
+    get:
+      summary: List my accounts (TXN-1)
+      responses:
+        '200':
+          description: Accounts
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  accounts: { type: array, items: { $ref: '#/components/schemas/Account' } }
+  /accounts/{id}/deposit:
+    post:
+      summary: Deposit (TXN-2, TXN-4, TXN-5, TXN-7)
+      parameters: [{ $ref: '#/components/parameters/AccountId' }, { $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody: { $ref: '#/components/requestBodies/Money' }
+      responses:
+        '201': { $ref: '#/components/responses/MoneyResult' }
+        '200': { $ref: '#/components/responses/MoneyResult' }
+        '400': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+  /accounts/{id}/withdraw:
+    post:
+      summary: Withdraw (TXN-3..7)
+      parameters: [{ $ref: '#/components/parameters/AccountId' }, { $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody: { $ref: '#/components/requestBodies/Money' }
+      responses:
+        '201': { $ref: '#/components/responses/MoneyResult' }
+        '200': { $ref: '#/components/responses/MoneyResult' }
+        '400': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /accounts/{id}/transactions:
+    get:
+      summary: Newest 50 transactions (TXN-8)
+      parameters: [{ $ref: '#/components/parameters/AccountId' }]
+      responses:
+        '200':
+          description: Transactions
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  transactions: { type: array, items: { $ref: '#/components/schemas/Transaction' } }
+        '404': { $ref: '#/components/responses/Error' }
+components:
+  securitySchemes:
+    bearer: { type: http, scheme: bearer, bearerFormat: JWT }
+  parameters:
+    AccountId: { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    IdempotencyKey: { name: Idempotency-Key, in: header, required: false, schema: { type: string, maxLength: 100 } }
+  requestBodies:
+    Money:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [amountCents]
+            properties:
+              amountCents: { type: integer, minimum: 1, maximum: 1000000 }
+              description: { type: string, maxLength: 140 }
+  responses:
+    Session:
+      description: Token and user
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              token: { type: string }
+              user: { $ref: '#/components/schemas/User' }
+    UserOnly:
+      description: User
+      content:
+        application/json:
+          schema: { type: object, properties: { user: { $ref: '#/components/schemas/User' } } }
+    MoneyResult:
+      description: Updated account and the transaction (200 = idempotent replay)
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              account: { $ref: '#/components/schemas/Account' }
+              transaction: { $ref: '#/components/schemas/Transaction' }
+    Error:
+      description: Error (NFR-4)
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              error:
+                type: object
+                required: [code, message]
+                properties:
+                  code: { type: string, enum: [VALIDATION_ERROR, UNAUTHORIZED, INVALID_CREDENTIALS, NOT_FOUND, EMAIL_TAKEN, IDEMPOTENCY_CONFLICT, INSUFFICIENT_FUNDS, ACCOUNT_LOCKED, INTERNAL] }
+                  message: { type: string }
+  schemas:
+    User:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        email: { type: string }
+        displayName: { type: string }
+        createdAt: { type: string, format: date-time }
+    Account:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        number: { type: string }
+        maskedNumber: { type: string }
+        type: { type: string, enum: [CHECKING, SAVINGS] }
+        balanceCents: { type: integer }
+    Transaction:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        accountId: { type: string }
+        type: { type: string, enum: [DEPOSIT, WITHDRAWAL] }
+        amountCents: { type: integer }
+        balanceAfterCents: { type: integer }
+        description: { type: [string, 'null'] }
+        idempotencyKey: { type: [string, 'null'] }
+        createdAt: { type: string, format: date-time }

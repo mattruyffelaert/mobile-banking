@@ -1,0 +1,39 @@
+# Authentication
+
+| Field | Value |
+|---|---|
+| ID prefix | `AUTH` |
+| Status | Implemented |
+| Tiers touched | mobile / api / data |
+
+## Problem
+Customers need a secure way to create an account and sign in from their phone.
+
+## User stories
+- As a new customer, I want to register with email and password so I get a bank account.
+- As a customer, I want to log in and stay logged in until my session expires.
+
+## Requirements
+- **AUTH-1** `POST /auth/register` creates a user and one checking account with balance 0.
+- **AUTH-2** Email is unique, case-insensitive, and stored lowercase. Duplicate returns `409 EMAIL_TAKEN`.
+- **AUTH-3** Password is 8–128 characters with at least one letter and one digit. Otherwise `400 VALIDATION_ERROR`.
+- **AUTH-4** `POST /auth/login` returns `{ token, user }` on valid credentials. The token is a JWT valid for 60 minutes.
+- **AUTH-5** Invalid credentials return `401 INVALID_CREDENTIALS` without revealing whether the email exists.
+- **AUTH-6** After 5 consecutive failed logins, the account is locked for 15 minutes (`423 ACCOUNT_LOCKED`). A successful login resets the counter.
+- **AUTH-7** Protected routes require `Authorization: Bearer <token>`; missing or invalid tokens return `401 UNAUTHORIZED`.
+- **AUTH-8** Tokens issued before the user's last password change are rejected.
+- **AUTH-9** `GET /me` returns the current user's profile (never the password hash).
+
+## API changes
+`POST /auth/register`, `POST /auth/login`, `GET /me`.
+
+## Data changes
+`User(id, email, passwordHash, displayName, failedLogins, lockedUntil, tokenVersion, passwordChangedAt, createdAt)`.
+AUTH-8 is enforced with `tokenVersion`: it is embedded in each JWT and bumped on password change.
+
+## UI changes
+Login screen and Register screen, with inline errors and a loading state. Token is kept
+in secure storage (SecureStore on device, memory on web).
+
+## Out of scope
+Password reset by email, 2FA, social login.

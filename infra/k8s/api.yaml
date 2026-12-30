@@ -1,0 +1,46 @@
+# Application tier. Stateless, so it scales horizontally.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mobilebank-api
+  namespace: mobilebank
+spec:
+  replicas: 2
+  selector:
+    matchLabels: { app: mobilebank-api }
+  template:
+    metadata:
+      labels: { app: mobilebank-api }
+    spec:
+      containers:
+        - name: api
+          image: ghcr.io/your-org/mobilebank-api:latest
+          ports:
+            - containerPort: 4000
+          env:
+            - { name: PORT, value: "4000" }
+            - { name: NODE_ENV, value: production }
+            - name: DATABASE_URL
+              valueFrom: { secretKeyRef: { name: mobilebank-secrets, key: DATABASE_URL } }
+            - name: JWT_SECRET
+              valueFrom: { secretKeyRef: { name: mobilebank-secrets, key: JWT_SECRET } }
+          readinessProbe:
+            httpGet: { path: /health, port: 4000 }
+            periodSeconds: 5
+          livenessProbe:
+            httpGet: { path: /health, port: 4000 }
+            periodSeconds: 15
+          resources:
+            requests: { cpu: 100m, memory: 128Mi }
+            limits: { memory: 512Mi }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mobilebank-api
+  namespace: mobilebank
+spec:
+  selector: { app: mobilebank-api }
+  ports:
+    - port: 80
+      targetPort: 4000

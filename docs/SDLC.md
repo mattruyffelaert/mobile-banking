@@ -1,0 +1,108 @@
+# Spec-driven SDLC with Factory
+
+This repo is set up so you change the product by changing **specs**, and Droid does
+most of the coding. You review specs and results, not every line.
+
+```
+ ┌──────────┐   ┌──────────┐   ┌───────────┐   ┌──────────┐   ┌──────────┐   ┌──────────┐
+ │ 1. Idea  │──►│ 2. Spec  │──►│ 3. Approve│──►│ 4. Build │──►│ 5. Verify│──►│ 6. Ship  │
+ │ (chat)   │   │ (Draft)  │   │  (human)  │   │ (Droid)  │   │ (gates)  │   │ (PR, CD) │
+ └──────────┘   └──────────┘   └───────────┘   └──────────┘   └──────────┘   └──────────┘
+       ▲                                                                           │
+       └──────────────── 7. Operate: incidents, QA, wiki, scheduled automations ◄──┘
+```
+
+## The source of truth
+
+| Artifact | Role |
+|---|---|
+| `specs/PRODUCT.md` | Vision, architecture, non-functional requirements |
+| `specs/features/NNN-*.md` | One file per feature. Numbered requirement IDs (`TXN-3`) |
+| `specs/api/openapi.yaml` | The contract between the mobile and API tiers |
+| `specs/CHANGELOG.md` | One line per spec that reached `main` |
+| `AGENTS.md` | Always-on rules Droid follows in this repo (commands, banking rules) |
+
+Traceability runs one way: **spec ID → code comment → test name**. `scripts/check-spec-coverage.mjs`
+fails CI if any requirement in an `Implemented` spec has no test that names it.
+
+## Phase by phase, with the Factory feature that does the work
+
+### 1–2. Idea → Spec
+- **Spec mode** (`Shift+Tab` in the CLI or the mode picker in the app). Droid researches the
+  repo read-only and proposes a plan you approve before any file changes.
+- **`write-spec` skill** (`.factory/skills/write-spec`). Say *"Write a spec for transfers
+  between users"*. Droid creates `specs/features/004-transfers.md` with IDs, updates the
+  OpenAPI file, and lists open questions.
+- **`spec-reviewer` droid** (`.factory/droids/spec-reviewer.md`). A read-only subagent that
+  checks testability, gaps, and banking risks: *"Run spec-reviewer on specs/features/004-transfers.md"*.
+
+### 3. Approve (human gate)
+- You read a ~1 page spec instead of a large diff. Edit it directly or ask Droid to revise.
+- Approval = set `Status: Approved` (or say "approved"). Commit the spec on its own PR
+  if your team wants spec review separate from code review.
+
+### 4. Build
+- **`implement-spec` skill**. *"Implement specs/features/004-transfers.md"*. Droid does
+  migration → API → tests (named by ID) → mobile screens → OpenAPI, runs every check, and
+  marks the spec `Implemented`.
+- **Missions** (Mission mode) for large, multi-feature specs. Droid plans milestones, runs
+  workers in parallel (optionally each on its own cloud computer from an Environment), and
+  validates between milestones.
+- **Hooks** (`.factory/hooks.json`) enforce rules automatically, regardless of the prompt:
+  - `SessionStart` → `ensure-db.sh` starts Postgres so tests can run.
+  - `PreToolUse` → `guard-migrations.sh` blocks edits to committed migrations.
+  - `PostToolUse` → `spec-coverage.sh` re-runs the coverage gate when a spec or test changes
+    and feeds gaps back to Droid.
+
+### 5. Verify
+- Local gates (in `AGENTS.md`): API typecheck + tests, mobile typecheck + lint, spec coverage.
+- **`banking-reviewer` droid** reviews the diff against the spec and money-safety rules.
+- **`/review`** for a general local code review, **`/security-review`** for STRIDE/OWASP.
+- **Browser verification**: Droid opens the Expo web preview and clicks through the flow.
+
+### 6. Ship
+- Droid commits, pushes, and opens the PR (with screenshots/video of UI changes).
+- **GitHub Actions** (`.github/workflows/ci.yml`) re-runs every gate with a real Postgres.
+- **Automated Code Review** (`/install-code-review`) reviews every PR on GitHub/GitLab.
+- **`/fix-pull-request`** resolves failing checks, conflicts, and review comments.
+- Deploy: `infra/docker-compose.yml` locally, `infra/k8s/` (kustomize) for a cluster. CI
+  builds the `runtime` and `migrator` images, runs the migration Job, then rolls the Deployment.
+
+### 7. Operate and learn
+- **Automations**: scheduled or event-driven Droid runs (nightly dependency audit, weekly
+  "find specs whose code drifted", react to a GitHub label like `needs-spec`).
+- **Automated QA** (`/install-qa`) generates end-to-end QA flows for the app.
+- **Incident response** (`incident` skill) for alerts.
+- **Wiki** (`/wiki`, `/install-wiki`) keeps generated docs current on every push.
+- **droid exec** runs any of the above headlessly in CI.
+
+## Where Droid runs, and what happens to the database
+
+| Compute | Persistence | Use it for |
+|---|---|---|
+| **Droid Computer** (this machine) | Files and services persist across sessions | Your long-lived dev box; the native Postgres here keeps its data |
+| **Environment** (snapshot) | Each session starts fresh from the snapshot | Parallel Droids, Missions, automations. `scripts/setup-env.sh` is the setup script; data is throwaway |
+| **Remote Control** | Whatever your machine has | Your laptop or VM, e.g. with `docker compose` |
+| **Your cluster / managed DB** | Real persistence (PVC or managed Postgres) | Staging and production. Droid connects via a `DATABASE_URL` runtime secret |
+
+Rule of thumb: Droid never owns production data. Persistence is a property of your
+infrastructure; Droid writes and reviews the manifests and migrations that shape it.
+
+## Worked example: add "transfers between users"
+
+Paste these into Droid one at a time:
+
+1. `Write a spec for transferring money to another MobileBank user by email. Max $2,000 per transfer.`
+2. `Run spec-reviewer on the new spec and apply the fixes.`
+3. Read `specs/features/004-*.md`. Edit anything you disagree with. Then: `Approved. Implement it.`
+4. `Run banking-reviewer on the diff, then open a PR with a walkthrough video.`
+
+What you should see at the end: a new migration, `XFER-*` tests passing, a Transfer screen
+in the app, `004-*.md` marked Implemented, a CHANGELOG line, and a green CI run.
+
+## Making changes to an existing feature
+
+Same loop, smaller: edit the existing spec (add `TXN-9`, or change the wording of `TXN-4`),
+then *"Implement the spec changes in 003-transactions.md"*. Changing a limit like TXN-4's
+$10,000 max is a one-line spec edit; Droid updates `config.ts`, the mobile validator,
+the OpenAPI max, and the boundary tests together.

@@ -1,0 +1,45 @@
+# Local 3-tier stack with a persistent database volume.
+#   docker compose -f infra/docker-compose.yml up --build
+# Data lives in the named volume `pgdata` and survives `down`/`up`.
+# Only `docker compose down -v` deletes it.
+name: mobilebank
+
+services:
+  db:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: bank
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-bank_dev_pw}
+      POSTGRES_DB: mobilebank
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U bank -d mobilebank"]
+      interval: 5s
+      retries: 10
+
+  migrate:
+    build: { context: ../apps/api, target: migrator }
+    environment:
+      DATABASE_URL: postgresql://bank:${POSTGRES_PASSWORD:-bank_dev_pw}@db:5432/mobilebank
+    depends_on:
+      db: { condition: service_healthy }
+    restart: "no"
+
+  api:
+    build: { context: ../apps/api, target: runtime }
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgresql://bank:${POSTGRES_PASSWORD:-bank_dev_pw}@db:5432/mobilebank
+      JWT_SECRET: ${JWT_SECRET:-dev-only-change-me-in-production-0123456789}
+      PORT: "4000"
+    ports:
+      - "4000:4000"
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+
+volumes:
+  pgdata:
