@@ -1,5 +1,7 @@
 # MobileBank
 
+Lab app for understanding SLDCs.
+
 A 3-tier mobile banking app built spec-first with Factory Droid.
 
 | Tier | Tech | Path |
