@@ -33,7 +33,8 @@ On a phone with Expo Go, set `EXPO_PUBLIC_API_URL` in `apps/mobile/.env` to
 `http://<your-computer-LAN-IP>:4000`.
 
 Fresh machine or Factory Environment: `scripts/setup-env.sh`.
-With Docker: `docker compose -f infra/docker-compose.yml up --build`.
+With Docker: `node scripts/ensure-local-env.mjs` once (it writes a random `JWT_SECRET` to the
+gitignored `infra/.env`), then `docker compose -f infra/docker-compose.yml up --build`.
 Kubernetes: see `infra/k8s/` (`kubectl apply -k infra/k8s`).
 
 ## Checks

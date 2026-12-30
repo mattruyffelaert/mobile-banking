@@ -31,7 +31,8 @@ capability is added as a feature spec in `specs/features/`.
 ## Non-functional requirements
 - **NFR-1** Money is stored as integer cents.
 - **NFR-2** Balance can never go negative, even under concurrent withdrawals.
-- **NFR-3** Passwords are bcrypt-hashed; tokens expire after 60 minutes.
+- **NFR-3** Passwords are bcrypt-hashed; tokens always carry an expiry and last at most 60 minutes.
+  They are signed with a secret of at least 32 random bytes that is never committed (AUTH-10).
 - **NFR-4** Every API error returns `{ "error": { "code", "message" } }`.
 - **NFR-5** The database survives API restarts and redeploys (persistent volume or managed DB).
 
