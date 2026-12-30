@@ -9,6 +9,7 @@ import { createApp } from '../src/app.js';
 import { prisma } from '../src/db.js';
 import { lifecycle } from '../src/lifecycle.js';
 import { createLogger, redact, REDACTED, requestContext } from '../src/logger.js';
+import { withContractCheck } from './contract.js';
 import { auth, registerUser } from './helpers.js';
 
 type Line = Record<string, any>;
@@ -18,7 +19,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{1
 function capture(level = 'debug') {
   const raw: string[] = [];
   const logger = createLogger({ level, destination: { write: (s: string) => void raw.push(s) } });
-  const app = createApp({ logger });
+  const app = withContractCheck(createApp({ logger }));
   const lines = () => raw.map((s) => JSON.parse(s) as Line);
   return { app, raw, lines, api: () => request(app), text: () => raw.join('') };
 }

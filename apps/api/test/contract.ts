@@ -63,7 +63,8 @@ export function loadContract(source = readFileSync(specPath, 'utf8')) {
       .map(([method, op]) => ({
         method,
         template,
-        pattern: new RegExp(`^${template.replace(/\{[^}]+\}/g, '[^/]+')}$`),
+        // Express routes case-insensitively and ignores one trailing slash by default.
+        pattern: new RegExp(`^${template.replace(/\{[^}]+\}/g, '[^/]+')}/?$`, 'i'),
         responses: (op as Json).responses ?? {},
         secured: ((op as Json).security ?? spec.security ?? []).length > 0,
       })),

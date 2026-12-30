@@ -65,6 +65,11 @@ paths:
     expect(check('GET', `/things/${id}?x=1`, 200, { 'content-type': 'application/json', 'x-documented': 'y' }, { id })).toEqual([]);
   });
 
+  it('matches paths the way Express routes them: any case, optional trailing slash', () => {
+    expect(check('GET', `/THINGS/${id}/`, 200, {}, { id })).toEqual([]);
+    expect(check('GET', `/things/${id}/extra`, 200, {}, { id })).toEqual([`GET /things/${id}/extra → 200: route is not in openapi.yaml`]);
+  });
+
   it('flags undocumented routes, statuses, headers and fields, and schema mismatches', () => {
     expect(check('POST', `/things/${id}`, 200, {}, {})).toEqual([`POST /things/${id} → 200: route is not in openapi.yaml`]);
     expect(check('GET', `/things/${id}`, 418, {}, {})).toEqual(['GET /things/{id} → 418: status 418 is not documented for GET /things/{id}']);
