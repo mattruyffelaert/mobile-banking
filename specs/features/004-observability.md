@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | ID prefix | `OBS` |
-| Status | Draft |
+| Status | Approved |
 | Owner | Droid (TASK-6) for mattruyffelaert |
 | Tiers touched | api / infra |
 
@@ -137,7 +137,9 @@ Alert rules are provisioned from files in `infra/grafana/provisioning/alerting/`
 evaluated every minute against Prometheus. Each has a `severity` label and a summary
 that names the dashboard. Thresholds live only in those files.
 - **OBS-25** `ApiHighErrorRate` (`critical`) fires when more than 2% of requests over
-  the last 5 minutes returned 5xx. No data (no traffic) is OK, not firing.
+  the last 5 minutes returned 5xx and there were at least 20 requests in that window,
+  so a single 500 at near-zero traffic doesn't page. No data (no traffic) is OK, not
+  firing.
 - **OBS-26** `ApiHighLatency` (`warning`) fires when p95 of
   `http_request_duration_seconds` over the last 10 minutes, across all routes, is above
   0.5 s. No data is OK.
@@ -230,30 +232,29 @@ when no API pod is ready has no NFR-4 body, and the app shows "Request failed".
 - A shared rate-limit store across replicas (Redis or Postgres).
 - Oversized or malformed bodies returning 500 instead of 4xx (issue #9). Until that is
   fixed, those client errors count toward `ApiHighErrorRate`.
-- Showing the request ID in the mobile app (see Open questions).
+- Showing the request ID in the mobile app's error states. Approved as a follow-up: PR 4
+  adds it as a new OBS requirement.
 
 ## Implementation plan (three PRs, in order)
-1. Request IDs, logs, health split, k8s probes: OBS-1 to OBS-15 (OBS-11's `rate limited`
-   line lands with PR 3). Closes #7 and #10.
+1. Request IDs, logs, health split, k8s probes: OBS-1 to OBS-10 and OBS-12 to OBS-15.
+   Closes #7 and #10.
 2. `/metrics`, the Compose observability stack, dashboard and alert rules: OBS-16 to
-   OBS-29.
-3. `/auth` rate limit and bounded shutdown: OBS-30 to OBS-37. Marks this spec
-   Implemented and adds the CHANGELOG line.
+   OBS-29, plus OBS-11's `account locked` line (it shares the lockout hook with OBS-23).
+3. `/auth` rate limit and bounded shutdown: OBS-30 to OBS-37, plus OBS-11's
+   `rate limited` line. Marks this spec Implemented and adds the CHANGELOG line.
+4. Follow-up: show the request ID on the mobile app's error states.
 
 New dependencies: `pino` and `prom-client` only. Request IDs, the rate limiter and
 shutdown are small in-repo modules. OBS-15 and OBS-25 to OBS-29 are checked by tests
 that read the infra files; OBS-25 and OBS-27 are also shown firing in Grafana with
 screenshots on PR 2.
 
-## Open questions
-1. **Rate-limit numbers (OBS-30).** Proposed: 10 logins per IP per minute and 5
-   registrations per IP per 15 minutes. Many phones share one IP on mobile networks
-   (carrier NAT), so lower limits could block real customers. Keep these?
-2. **Request ID in the app.** Show the `X-Request-Id` on the app's error states so a
-   customer can quote it to support? It's a mobile change; proposed as a follow-up.
-3. **Alert noise at low traffic (OBS-25).** With almost no traffic, one 500 is above 2%
-   and fires `ApiHighErrorRate`. Fine for the lab; a minimum request rate can be added
-   later.
+## Decisions (approved 2026-12-30)
+1. **Rate limits (OBS-30):** 10 logins per IP per minute and 5 registrations per IP per
+   15 minutes, as proposed.
+2. **Request ID in the app:** yes, as a follow-up PR after PRs 1 to 3.
+3. **Alert noise at low traffic (OBS-25):** the error-rate alert needs at least 20
+   requests in the 5-minute window before it can fire.
 
 ## Acceptance checklist
 - [ ] OpenAPI updated
