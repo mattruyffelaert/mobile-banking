@@ -1,0 +1,29 @@
+name: Spec change or question
+description: Propose a behavior change, or ask a question the spec doesn't answer. Behavior changes start in specs/ before any code.
+labels: ["spec"]
+body:
+  - type: input
+    id: spec
+    attributes:
+      label: Spec and requirement IDs
+      description: e.g. specs/features/003-transactions.md, TXN-7. "New" for a new feature.
+    validations:
+      required: true
+  - type: textarea
+    id: today
+    attributes:
+      label: What the spec says today
+      description: Quote the requirement, or say it is silent.
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed wording or question
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why
+      description: The user problem, bug or risk behind it. Link issues.
+    validations:
+      required: true
