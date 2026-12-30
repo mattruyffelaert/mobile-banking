@@ -18,4 +18,5 @@ export const config = {
   lockMinutes: 15, // AUTH-6
   maxAmountCents: 1_000_000, // TXN-4
   corsOrigin: process.env.CORS_ORIGIN ?? '*',
+  readinessTimeoutMs: 2_000, // OBS-13
 };

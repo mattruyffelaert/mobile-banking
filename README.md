@@ -33,6 +33,11 @@ On a phone with Expo Go, set `EXPO_PUBLIC_API_URL` in `apps/mobile/.env` to
 `http://<your-computer-LAN-IP>:4000`.
 
 Fresh machine or Factory Environment: `scripts/setup-env.sh`.
+
+Operations ([OBS spec](specs/features/004-observability.md)): the API logs JSON lines to
+stdout (`LOG_LEVEL`, default `info`), each with the request's `X-Request-Id`.
+`GET /livez` is liveness (never touches the database); `GET /readyz` is readiness
+(database reachable). `/health` is a deprecated alias of `/readyz`.
 With Docker: `docker compose -f infra/docker-compose.yml up --build`.
 Kubernetes: see `infra/k8s/` (`kubectl apply -k infra/k8s`).
 
