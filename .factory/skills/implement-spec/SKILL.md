@@ -6,7 +6,9 @@ description: Implement an Approved MobileBank spec end to end (data, API, mobile
 # Implement an approved spec
 
 ## Preconditions
-- The spec's Status is `Approved` (or the user just approved it in chat; then set it).
+- The spec's Status is `Approved` (or the user just approved it in chat; then set it and
+  fill in the `Approved` row with their name and the date).
+- The spec has no open questions, or each remaining one says why it can wait.
 - Postgres is running (`pg_isready`). If not: `sudo service postgresql start`.
 
 ## Steps
@@ -22,7 +24,8 @@ description: Implement an Approved MobileBank spec end to end (data, API, mobile
    `// <ID>` comments next to the code that satisfies each requirement.
 4. **Tests**: add `apps/api/test/<feature>.test.ts`. Every requirement ID gets at least one
    test whose name starts with the ID, for example `it('XFER-3: rejects overdraft')`.
-   Money-moving features need a concurrency test like TXN-6.
+   Every counter, limit, uniqueness check and balance change needs a concurrency test
+   (like TXN-6): fire the requests at once and assert the invariant still holds.
 5. **Mobile tier** (if the spec has UI changes): add screens under `apps/mobile/src/app/`,
    API calls in `src/lib/api.ts`. Follow `apps/mobile/AGENTS.md` (Expo Router, agent-cli).
 6. **Contract**: make `specs/api/openapi.yaml` match what you built.

@@ -26,3 +26,13 @@ button, success message, and error message. Logout button at the bottom.
 
 ## Out of scope
 Biometric unlock, session list / remote logout.
+
+## Open questions
+Raised in the v1 audit (2026-12-30). Waiting on the owner's decision.
+- **SET-5 names the wrong field.** It says `passwordChangedAt` invalidates older tokens, but the
+  code (correctly, per the AUTH data changes) uses `tokenVersion`; `passwordChangedAt` is written
+  and never read. Proposed: reword SET-5 to "increments `tokenVersion`", and keep
+  `passwordChangedAt` as an audit field.
+
+## Decisions
+- None yet.

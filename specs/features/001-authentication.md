@@ -37,3 +37,15 @@ in secure storage (SecureStore on device, memory on web).
 
 ## Out of scope
 Password reset by email, 2FA, social login.
+
+## Open questions
+Raised in the v1 audit (2026-12-30). Waiting on the owner's decision; the code keeps today's behavior until then.
+- **Does a lock end existing sessions (AUTH-6)?** Today a locked account's tokens keep working,
+  including for withdrawals. The lock only stops new sign-ins.
+- **AUTH-5 vs AUTH-6: which wins?** AUTH-5 says failed sign-ins must not reveal whether the email
+  exists, but the `423 ACCOUNT_LOCKED` from AUTH-6 does, and it answers in about 4 ms without
+  checking the password. Options: keep 423 (lockout is visible), or return 401 while locked
+  (lockout is invisible, and users don't learn why they can't sign in).
+
+## Decisions
+- None yet.
