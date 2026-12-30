@@ -41,5 +41,6 @@ Kubernetes: see `infra/k8s/` (`kubectl apply -k infra/k8s`).
 ```bash
 cd apps/api && npm run typecheck && npm test      # 41 tests, real Postgres
 cd apps/mobile && npx @expo/agent-cli typecheck && npx @expo/agent-cli lint
-node scripts/check-spec-coverage.mjs              # every requirement has a test
+cd apps/mobile && npm test && npx expo export --platform web   # unit tests, web build
+node scripts/check-spec-coverage.mjs              # every requirement has a test (API or mobile)
 ```

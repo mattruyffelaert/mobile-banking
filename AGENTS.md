@@ -34,6 +34,8 @@ Workflow for any change:
 - API typecheck: `cd apps/api && npm run typecheck`
 - API dev server: `cd apps/api && npm run dev` (port 4000)
 - Mobile typecheck: `cd apps/mobile && npx tsc --noEmit`
+- Mobile tests: `cd apps/mobile && npm test` (Jest with `jest-expo`; tests live in `apps/mobile/__tests__/*.test.ts(x)`)
+- Mobile web build: `cd apps/mobile && npx expo export --platform web`
 - Mobile web preview: `cd apps/mobile && npx expo start --web`
 
 ## Non-negotiable rules (banking domain)

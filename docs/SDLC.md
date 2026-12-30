@@ -23,7 +23,8 @@ most of the coding. You review specs and results, not every line.
 | `AGENTS.md` | Always-on rules Droid follows in this repo (commands, banking rules) |
 
 Traceability runs one way: **spec ID → code comment → test name**. `scripts/check-spec-coverage.mjs`
-fails CI if any requirement in an `Implemented` spec has no test that names it.
+fails CI if any requirement in an `Implemented` spec has no test that names it, in either
+`apps/api/test` or `apps/mobile/__tests__`.
 
 ## Phase by phase, with the Factory feature that does the work
 
@@ -55,7 +56,8 @@ fails CI if any requirement in an `Implemented` spec has no test that names it.
     and feeds gaps back to Droid.
 
 ### 5. Verify
-- Local gates (in `AGENTS.md`): API typecheck + tests, mobile typecheck + lint, spec coverage.
+- Local gates (in `AGENTS.md`): API typecheck + tests, mobile typecheck + lint + tests + web
+  export, spec coverage.
 - **`banking-reviewer` droid** reviews the diff against the spec and money-safety rules.
 - **`/review`** for a general local code review, **`/security-review`** for STRIDE/OWASP.
 - **Browser verification**: Droid opens the Expo web preview and clicks through the flow.
