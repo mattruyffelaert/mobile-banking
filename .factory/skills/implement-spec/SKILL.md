@@ -26,10 +26,9 @@ description: Implement an Approved MobileBank spec end to end (data, API, mobile
 5. **Mobile tier** (if the spec has UI changes): add screens under `apps/mobile/src/app/`,
    API calls in `src/lib/api.ts`. Follow `apps/mobile/AGENTS.md` (Expo Router, agent-cli).
 6. **Contract**: make `specs/api/openapi.yaml` match what you built.
-7. **Checks** (all must pass):
-   - `cd apps/api && npm run typecheck && npm test`
-   - `cd apps/mobile && npx @expo/agent-cli typecheck && npx @expo/agent-cli lint`
-   - `node scripts/check-spec-coverage.mjs` (after step 8)
+7. **Checks**: after step 8, run `scripts/check-all.sh`. Every check must pass. It runs the
+   API and mobile checks, spec coverage (only passing tests count) and the migration rules.
+   Put its output in the PR description.
 8. Set the spec Status to `Implemented` and add a line to `specs/CHANGELOG.md`.
 9. Run the `banking-reviewer` droid on the diff and fix confirmed findings.
 10. For UI changes, open the web preview and exercise the new flow before reporting done.

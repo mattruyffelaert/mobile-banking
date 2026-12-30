@@ -14,6 +14,27 @@ jobs:
         with: { node-version: 22 }
       - run: node scripts/check-spec-coverage.mjs
 
+  migrations:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: bank
+          POSTGRES_PASSWORD: bank_dev_pw
+          POSTGRES_DB: mobilebank_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U bank" --health-interval 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 } # the check compares migrations with the base branch
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: apps/api/package-lock.json }
+      - run: npm ci
+        working-directory: apps/api
+      - run: node scripts/check-migrations.mjs --base origin/${{ github.base_ref || 'main' }}
+
   api:
     runs-on: ubuntu-latest
     services:
