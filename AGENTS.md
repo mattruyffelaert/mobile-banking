@@ -10,7 +10,9 @@ spec gets fixed in the same PR, with a note explaining why).
 Workflow for any change:
 1. Add or edit a spec in `specs/features/` (copy `specs/TEMPLATE.md`). Give each
    requirement an ID such as `TXN-7`.
-2. Update `specs/api/openapi.yaml` if the API surface changes.
+2. Update `specs/api/openapi.yaml` if the API surface changes. The API tests check every
+   response against it (`apps/api/test/contract.ts`), so an undocumented status, field or
+   header fails the test that produced it.
 3. Implement in `apps/api` (and `apps/mobile` if user-facing).
 4. Add tests that name the requirement IDs they cover, e.g. `it('TXN-3: rejects overdraft')`.
 5. Run `scripts/check-all.sh`. Every check must pass; paste its output into the PR as evidence
