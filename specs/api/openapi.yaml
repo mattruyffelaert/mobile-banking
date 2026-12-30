@@ -29,7 +29,7 @@ paths:
       summary: Readiness. Database reachable and not shutting down (OBS-13, OBS-34)
       responses:
         '200': { $ref: '#/components/responses/Ready' }
-        '503': { $ref: '#/components/responses/Error' }
+        '503': { description: 'NOT_READY: database unreachable or slow, shutting down, or crashed (OBS-13, OBS-34, OBS-37)', $ref: '#/components/responses/Error' }
   /health:
     parameters: [{ $ref: '#/components/parameters/RequestId' }]
     get:
@@ -38,7 +38,7 @@ paths:
       summary: Deprecated alias of /readyz; body changed from status ok to status ready (OBS-14)
       responses:
         '200': { $ref: '#/components/responses/Ready' }
-        '503': { $ref: '#/components/responses/Error' }
+        '503': { description: 'NOT_READY: database unreachable or slow, shutting down, or crashed (OBS-13, OBS-34, OBS-37)', $ref: '#/components/responses/Error' }
   /metrics:
     servers:
       - url: http://localhost:9464
@@ -72,6 +72,7 @@ paths:
         '409': { $ref: '#/components/responses/Error' }
         '429': { $ref: '#/components/responses/RateLimited' }
         '500': { $ref: '#/components/responses/Error' }
+        '503': { description: 'NOT_READY after a crash, until the process exits (OBS-37)', $ref: '#/components/responses/Error' }
   /auth/login:
     parameters: [{ $ref: '#/components/parameters/RequestId' }]
     post:
@@ -94,6 +95,7 @@ paths:
         '423': { $ref: '#/components/responses/Error' }
         '429': { $ref: '#/components/responses/RateLimited' }
         '500': { $ref: '#/components/responses/Error' }
+        '503': { description: 'NOT_READY after a crash, until the process exits (OBS-37)', $ref: '#/components/responses/Error' }
   /me:
     parameters: [{ $ref: '#/components/parameters/RequestId' }]
     get:
@@ -102,6 +104,7 @@ paths:
         '200': { $ref: '#/components/responses/UserOnly' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '500': { $ref: '#/components/responses/Error' }
+        '503': { description: 'NOT_READY after a crash, until the process exits (OBS-37)', $ref: '#/components/responses/Error' }
   /me/email:
     parameters: [{ $ref: '#/components/parameters/RequestId' }]
     patch:
@@ -123,6 +126,7 @@ paths:
         '409': { $ref: '#/components/responses/Error' }
         '423': { $ref: '#/components/responses/Error' }
         '500': { $ref: '#/components/responses/Error' }
+        '503': { description: 'NOT_READY after a crash, until the process exits (OBS-37)', $ref: '#/components/responses/Error' }
   /me/password:
     parameters: [{ $ref: '#/components/parameters/RequestId' }]
     patch:
@@ -143,6 +147,7 @@ paths:
         '401': { $ref: '#/components/responses/Error' }
         '423': { $ref: '#/components/responses/Error' }
         '500': { $ref: '#/components/responses/Error' }
+        '503': { description: 'NOT_READY after a crash, until the process exits (OBS-37)', $ref: '#/components/responses/Error' }
   /me/profile:
     parameters: [{ $ref: '#/components/parameters/RequestId' }]
     patch:
@@ -161,6 +166,7 @@ paths:
         '400': { $ref: '#/components/responses/Error' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '500': { $ref: '#/components/responses/Error' }
+        '503': { description: 'NOT_READY after a crash, until the process exits (OBS-37)', $ref: '#/components/responses/Error' }
   /accounts:
     parameters: [{ $ref: '#/components/parameters/RequestId' }]
     get:
@@ -179,6 +185,7 @@ paths:
                   accounts: { type: array, items: { $ref: '#/components/schemas/Account' } }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '500': { $ref: '#/components/responses/Error' }
+        '503': { description: 'NOT_READY after a crash, until the process exits (OBS-37)', $ref: '#/components/responses/Error' }
   /accounts/{id}/deposit:
     parameters: [{ $ref: '#/components/parameters/RequestId' }]
     post:
@@ -193,6 +200,7 @@ paths:
         '404': { $ref: '#/components/responses/Error' }
         '409': { $ref: '#/components/responses/Error' }
         '500': { $ref: '#/components/responses/Error' }
+        '503': { description: 'NOT_READY after a crash, until the process exits (OBS-37)', $ref: '#/components/responses/Error' }
   /accounts/{id}/withdraw:
     parameters: [{ $ref: '#/components/parameters/RequestId' }]
     post:
@@ -208,6 +216,7 @@ paths:
         '409': { $ref: '#/components/responses/Error' }
         '422': { $ref: '#/components/responses/Error' }
         '500': { $ref: '#/components/responses/Error' }
+        '503': { description: 'NOT_READY after a crash, until the process exits (OBS-37)', $ref: '#/components/responses/Error' }
   /accounts/{id}/transactions:
     parameters: [{ $ref: '#/components/parameters/RequestId' }]
     get:
@@ -228,6 +237,7 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/Error' }
         '500': { $ref: '#/components/responses/Error' }
+        '503': { description: 'NOT_READY after a crash, until the process exits (OBS-37)', $ref: '#/components/responses/Error' }
 components:
   securitySchemes:
     bearer: { type: http, scheme: bearer, bearerFormat: JWT }

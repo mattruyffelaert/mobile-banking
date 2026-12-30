@@ -14,6 +14,7 @@ import { lifecycle } from '../src/lifecycle.js';
 import { createLogger } from '../src/logger.js';
 import { createMetricsApp } from '../src/metrics.js';
 import { CRASH_GRACE_MS, manageShutdown, type ShutdownOptions } from '../src/shutdown.js';
+import { withContractCheck } from './contract.js';
 import { auth, registerUser, testAppOptions } from './helpers.js';
 
 type Line = Record<string, any>;
@@ -34,7 +35,7 @@ const listen = (server: http.Server) =>
 async function harness(options: Partial<ShutdownOptions> = {}) {
   const raw: string[] = [];
   const logger = createLogger({ level: 'debug', destination: { write: (s: string) => void raw.push(s) } });
-  const server = http.createServer(createApp({ ...testAppOptions, logger }));
+  const server = http.createServer(withContractCheck(createApp({ ...testAppOptions, logger })));
   const metricsServer = http.createServer(createMetricsApp());
   const [port] = await Promise.all([listen(server), listen(metricsServer)]);
   const events = new EventEmitter();
@@ -143,7 +144,7 @@ describe('Shutdown (specs/features/004-observability.md)', () => {
 
   it('OBS-37: the crash 503 keeps CORS headers so browsers can read it', async () => {
     lifecycle.crashed = true;
-    const app = createApp(testAppOptions);
+    const app = withContractCheck(createApp(testAppOptions));
     const res = await request(app).get('/accounts').set('Origin', 'http://localhost:8081');
     expect(res.status).toBe(503);
     expect(res.headers['access-control-allow-origin']).toBe('*');
@@ -204,7 +205,7 @@ describe('Shutdown (specs/features/004-observability.md)', () => {
     expect(fatal!.err.stack).toContain('shutdown.test.ts');
     const fresh = await h.get('/accounts', { token: u.token });
     expect([fresh.status, fresh.body.error.code]).toEqual([503, 'NOT_READY']);
-    expect((await h.get('/auth/login')).status).toBe(503);
+    expect((await h.get('/me')).status).toBe(503);
     expect((await h.get('/readyz')).status).toBe(503);
     expect((await h.get('/livez')).status).toBe(200);
     expect((await inFlight).status).toBe(200);

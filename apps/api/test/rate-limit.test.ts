@@ -8,6 +8,7 @@ import { prisma } from '../src/db.js';
 import { createLogger } from '../src/logger.js';
 import { registry } from '../src/metrics.js';
 import { clientKey, FixedWindowLimiter, MAX_KEYS } from '../src/rate-limit.js';
+import { withContractCheck } from './contract.js';
 import { api as sharedApi, registerUser } from './helpers.js';
 
 type Line = Record<string, any>;
@@ -18,7 +19,7 @@ function limitedApp(options: AppOptions = {}) {
   let now = 1_000_000;
   const raw: string[] = [];
   const logger = createLogger({ level: 'debug', destination: { write: (s: string) => void raw.push(s) } });
-  const app = createApp({ logger, ...options, rateLimit: { now: () => now, ...options.rateLimit } });
+  const app = withContractCheck(createApp({ logger, ...options, rateLimit: { now: () => now, ...options.rateLimit } }));
   return {
     api: () => request(app),
     advance: (ms: number) => {

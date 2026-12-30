@@ -212,8 +212,9 @@ logger; `server.ts` only wires it up.
   response header to every response.
 - Add `429` with `Retry-After` to `POST /auth/login` and `POST /auth/register`.
 - Add `RATE_LIMITED` and `NOT_READY` to the error code enum.
-- The OBS-37 `503 NOT_READY` after a crash can come from any route; it is described in
-  the file header rather than listed on every operation.
+- The OBS-37 `503 NOT_READY` after a crash can come from any route, and the OBS-8
+  `500 INTERNAL` from any API route, so both are listed on every operation (the API tests
+  check every response against `openapi.yaml`).
 
 ## Data changes
 None. No migration.
