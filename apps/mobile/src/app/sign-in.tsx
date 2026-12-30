@@ -9,7 +9,7 @@ export default function SignIn() {
   const { signIn } = useSession();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<string | Error | null>(null);
   const [loading, setLoading] = useState(false);
 
   async function submit() {
@@ -19,7 +19,7 @@ export default function SignIn() {
     try {
       await signIn(email, password);
     } catch (e) {
-      setError((e as Error).message);
+      setError(e as Error);
     } finally {
       setLoading(false);
     }

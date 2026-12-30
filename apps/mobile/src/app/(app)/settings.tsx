@@ -4,7 +4,7 @@ import { api } from '@/lib/api';
 import { useSession } from '@/lib/session';
 import { Button, Card, Field, Message, Screen, styles } from '@/components/ui';
 
-type Status = { error?: string | null; success?: string | null; loading?: boolean };
+type Status = { error?: Error | null; success?: string | null; loading?: boolean };
 
 function useAction() {
   const [status, setStatus] = useState<Status>({});
@@ -13,7 +13,7 @@ function useAction() {
     try {
       setStatus({ success: await fn() });
     } catch (e) {
-      setStatus({ error: (e as Error).message });
+      setStatus({ error: e as Error });
     }
   };
   return [status, run] as const;

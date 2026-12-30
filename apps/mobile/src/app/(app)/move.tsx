@@ -13,7 +13,7 @@ export default function MoveMoney() {
   const [mode, setMode] = useState<'deposit' | 'withdraw'>(params.mode === 'withdraw' ? 'withdraw' : 'deposit');
   const [amount, setAmount] = useState('');
   const [description, setDescription] = useState('');
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<string | Error | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   // One key per intended transaction: a retry after a timeout reuses it, so money moves once.
@@ -33,7 +33,7 @@ export default function MoveMoney() {
       setDescription('');
       setTimeout(() => router.back(), 900);
     } catch (e) {
-      setError((e as Error).message);
+      setError(e as Error);
     } finally {
       setLoading(false);
     }

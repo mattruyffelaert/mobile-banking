@@ -12,6 +12,7 @@ import {
   type TextInputProps,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { ApiError } from '@/lib/api';
 
 export const colors = {
   bg: '#F4F6FB',
@@ -87,8 +88,21 @@ export function Button({ title, onPress, loading, variant = 'primary', disabled,
   );
 }
 
-export function Message({ error, success }: { error?: string | null; success?: string | null }) {
-  if (error) return <Text style={[styles.message, { color: colors.danger }]}>{error}</Text>;
+/** An inline error or success line. API errors also show their request ID (OBS-38). */
+export function Message({ error, success }: { error?: string | Error | null; success?: string | null }) {
+  if (error) {
+    const text = typeof error === 'string' ? error : error.message;
+    const reference = error instanceof ApiError ? error.requestId : undefined;
+    if (!reference) return <Text style={[styles.message, { color: colors.danger }]}>{text}</Text>;
+    return (
+      <View style={{ marginTop: 8, marginBottom: 4 }}>
+        <Text style={[styles.message, { color: colors.danger, marginTop: 0 }]}>{text}</Text>
+        <Text selectable testID="error-reference" style={styles.reference}>
+          {`Reference: ${reference}`}
+        </Text>
+      </View>
+    );
+  }
   if (success) return <Text style={[styles.message, { color: colors.success }]}>{success}</Text>;
   return null;
 }
@@ -126,6 +140,7 @@ export const styles = StyleSheet.create({
   buttonDanger: { backgroundColor: colors.danger },
   buttonText: { color: '#fff', fontSize: 16, fontWeight: '700' },
   message: { fontSize: 14, marginTop: 8 },
+  reference: { fontSize: 12, marginTop: 4, color: colors.muted, fontFamily: Platform.select({ ios: 'Menlo', android: 'monospace', default: 'monospace' }) },
   title: { fontSize: 28, fontWeight: '800', color: colors.text },
   subtitle: { fontSize: 15, color: colors.muted },
 });
