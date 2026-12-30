@@ -50,3 +50,7 @@ Workflow for any change:
 - Never log passwords, tokens, or full request bodies on auth routes.
 - Passwords are hashed with bcrypt (cost >= 10). JWT secret comes from `JWT_SECRET`.
 - Every schema change is a new Prisma migration. Never edit an applied migration.
+- Migrations are expand, then contract: during a rollout old API pods run against the new
+  schema, so a release only adds (tables, nullable columns, indexes). Drops, renames, type
+  changes and new NOT NULL constraints wait for a later release, after no code uses the old shape.
+- Anything with a counter, limit, uniqueness check or balance change gets a concurrency test.

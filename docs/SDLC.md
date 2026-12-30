@@ -116,3 +116,30 @@ Same loop, smaller: edit the existing spec (add `TXN-9`, or change the wording o
 then *"Implement the spec changes in 003-transactions.md"*. Changing a limit like TXN-4's
 $10,000 max is a one-line spec edit; Droid updates `config.ts`, the mobile validator,
 the OpenAPI max, and the boundary tests together.
+
+## Fixing a bug
+
+A bug is code that contradicts a spec, or a gap the spec never covered. The loop:
+
+1. **Issue.** Open it with the Bug form: requirement IDs, what happens, what the spec says,
+   how to reproduce. Triage adds a severity label (below).
+2. **Spec first when the spec is wrong or silent.** If the right behavior isn't written down,
+   that is a spec question (Spec change form, or the spec's **Open questions** section). Fix the
+   wording, with the owner's decision recorded under **Decisions**, before or in the same PR as
+   the code. If code and spec disagree, the spec wins unless the PR fixes the spec too.
+3. **Regression test first.** Add a test named by requirement ID that fails on the current code
+   (`it('TXN-7: same-key retries racing to drain the balance all replay')`). Put the failing
+   output in the PR. Races get a concurrency test that runs in a loop (for example 50 times)
+   before the PR opens.
+4. **Fix, check, review.** `scripts/check-all.sh` must pass; run `banking-reviewer` on money,
+   auth or data changes.
+5. **PR.** Title says what changes; the body has `Closes #<issue>`, the failing-before output,
+   and the `check-all.sh` output.
+
+### Severity
+
+| Label | Meaning | Expectation |
+|---|---|---|
+| `sev:high` | Money, balances or authentication can be wrong or bypassed | Fixed before anything else merges |
+| `sev:medium` | Security hardening, data exposure, or a spec mismatch users would notice | Planned into the next batch of work |
+| `sev:low` | Edge cases, error shapes, docs and contract gaps | Fixed when the area is next touched |

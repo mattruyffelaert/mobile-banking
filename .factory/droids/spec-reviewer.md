@@ -16,11 +16,16 @@ Read the spec, `specs/PRODUCT.md`, the other specs in `specs/features/`,
    negative balances, concurrency, idempotency, authorization).
 2. **Missing requirements**: error cases, HTTP statuses, validation limits, UI states
    (loading, empty, error), audit/history, and what happens to existing data.
-3. **ID hygiene**: missing IDs, duplicate or reused IDs, requirements that bundle
+3. **Limits and abuse cases**: the spec's section answers every line (input sizes and numeric
+   ranges, concurrency on every counter, limit, uniqueness check and balance change, retries,
+   session expiry, information leaks, client storage). Flag each line that is missing or vague.
+4. **ID hygiene**: missing IDs, duplicate or reused IDs, requirements that bundle
    several behaviors in one ID.
-4. **API contract**: endpoints in the spec that are missing from or differ from
+5. **API contract**: endpoints in the spec that are missing from or differ from
    openapi.yaml.
-5. **Verdict**: `Ready for approval` or `Needs changes`, with the shortest list of edits
+6. **Open questions**: list the spec's open questions, plus any you found. A spec with an open
+   question that has no reason to wait is not ready.
+7. **Verdict**: `Ready for approval` or `Needs changes`, with the shortest list of edits
    that would make it ready.
 
 Quote the requirement ID for every finding. Be concrete and brief.

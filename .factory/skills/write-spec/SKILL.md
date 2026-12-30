@@ -19,12 +19,16 @@ without asking questions. No application code in this step.
 4. Write requirements as single, testable sentences with an ID each (`XFER-1`).
    Cover: happy path, validation limits, authorization (whose data), error codes and
    HTTP statuses, concurrency/idempotency for anything that moves money, and UI states.
+   Fill in the template's **Limits and abuse cases** section line by line; turn each answer
+   that constrains behavior into a requirement.
 5. Apply the banking rules in `AGENTS.md` (integer cents, atomic balance changes, no
    negative balances). If the request conflicts with them, say so in the spec's
    Problem section and ask the user.
 6. Add the new or changed endpoints to `specs/api/openapi.yaml`.
-7. List anything ambiguous as open questions at the bottom of the spec and ask the user.
+7. List anything ambiguous under **Open questions** and ask the user. Record each answer
+   under **Decisions** (date, who, what changed) and remove the question.
 8. Optionally delegate a review: run the `spec-reviewer` droid on the new spec and fold
    in its findings.
 9. Stop. Tell the user the spec is ready for review and that changing Status to
    `Approved` (or saying "approved") starts implementation with the `implement-spec` skill.
+   When they approve, fill in the `Approved` row with their name and the date.

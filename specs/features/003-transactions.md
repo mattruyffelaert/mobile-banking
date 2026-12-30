@@ -33,3 +33,14 @@ validates before sending.
 
 ## Out of scope
 Transfers, scheduled payments, real payment rails (this is a ledger simulation).
+
+## Open questions
+Raised in the v1 audit (2026-12-30). Waiting on the owner's decision; the code keeps today's behavior until then.
+- **Is a failed keyed request remembered (TXN-7)?** Today a withdrawal that gets 422 with key K
+  stores nothing, so the same request with K succeeds later once there is money. TXN-7 says a
+  repeat "returns the original result", which could mean the 422.
+- **What counts as "the same request" (TXN-7)?** Type and amount are compared; `description` is
+  not, so a repeat with a different description silently returns the original transaction.
+
+## Decisions
+- None yet.
