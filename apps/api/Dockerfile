@@ -21,7 +21,10 @@ FROM base AS runtime
 ENV NODE_ENV=production
 COPY package.json package-lock.json ./
 COPY prisma ./prisma
-RUN npm ci --omit=dev && npx --yes prisma@6 generate && npm cache clean --force
+RUN npm ci --omit=dev && npm cache clean --force
+# Reuse the client the build stage generated with the lockfile's Prisma version, so the
+# generated client always matches @prisma/client (no separately pinned CLI version here).
+COPY --from=build /app/node_modules/.prisma ./node_modules/.prisma
 COPY --from=build /app/dist ./dist
 USER node
 EXPOSE 4000
