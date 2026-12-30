@@ -12,6 +12,7 @@ declare module 'express-serve-static-core' {
     log?: Logger;
     route?: string;
     mountPath?: string;
+    errorCode?: string;
   }
 }
 
@@ -64,8 +65,18 @@ function levelFor(route: string, status: number): 'debug' | 'info' | 'warn' | 'e
   return 'info';
 }
 
+export interface CompletedRequest {
+  method: string;
+  route: string;
+  status: number;
+  seconds: number;
+  aborted: boolean;
+  errorCode?: string;
+  replayed: boolean;
+}
+
 /** OBS-1 (request ID), OBS-4 (one `request completed` line per request), OBS-7 (context). */
-export function requestLogging(logger: Logger): RequestHandler {
+export function requestLogging(logger: Logger, onComplete?: (r: CompletedRequest) => void): RequestHandler {
   return (req, res, next) => {
     const incoming = req.get('X-Request-Id');
     const reqId = incoming && WELL_FORMED_REQUEST_ID.test(incoming) ? incoming : randomUUID();
@@ -81,7 +92,8 @@ export function requestLogging(logger: Logger): RequestHandler {
       logged = true;
       const status = aborted ? 499 : res.statusCode;
       const route = routeOf(res);
-      const durationMs = Math.round(Number(process.hrtime.bigint() - started) / 1e5) / 10;
+      const elapsedNs = Number(process.hrtime.bigint() - started);
+      const durationMs = Math.round(elapsedNs / 1e5) / 10;
       const userId = req.user?.id;
       requestContext.run({ reqId, logger }, () =>
         logger[levelFor(route, status)](
@@ -89,6 +101,15 @@ export function requestLogging(logger: Logger): RequestHandler {
           'request completed',
         ),
       );
+      onComplete?.({
+        method: req.method,
+        route,
+        status,
+        seconds: elapsedNs / 1e9,
+        aborted,
+        errorCode: res.locals.errorCode,
+        replayed: res.getHeader('Idempotent-Replayed') === 'true',
+      });
     };
     res.on('finish', () => complete(false));
     res.on('close', () => complete(!res.writableFinished));

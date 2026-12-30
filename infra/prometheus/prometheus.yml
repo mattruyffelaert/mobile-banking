@@ -1,0 +1,10 @@
+# OBS-29: scrapes the API's metrics port (OBS-16) on the Compose network.
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+scrape_configs:
+  - job_name: mobilebank-api
+    scrape_interval: 15s
+    static_configs:
+      - targets: ["api:9464"]
