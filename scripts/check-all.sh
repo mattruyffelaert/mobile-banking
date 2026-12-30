@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
-# Runs every merge gate on this checkout and prints a summary you can paste into a PR.
-# GitHub Actions does not run on this repository's plan, so this script is the gate:
-# run it before opening or updating a PR, and paste its output as the evidence.
+# Runs the same gates as CI (.github/workflows/ci.yml) on this checkout and prints a summary.
+# CI runs on every PR and every push to main; run this before pushing so CI holds no surprises.
 #   scripts/check-all.sh
 # Needs Postgres (see .factory/hooks/ensure-db.sh) and installed dependencies
 # (scripts/setup-worktree.sh).
