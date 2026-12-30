@@ -3,8 +3,11 @@ import pino, { type DestinationStream, type Logger } from 'pino';
 
 export type { Logger };
 
-/** Per-request context, so every line logged while handling a request carries its ID (OBS-7). */
-export const requestContext = new AsyncLocalStorage<{ reqId: string }>();
+/**
+ * Per-request context, so every line logged while handling a request carries its ID (OBS-7),
+ * and code outside the request (Prisma log events) can find the app's logger.
+ */
+export const requestContext = new AsyncLocalStorage<{ reqId: string; logger: Logger }>();
 
 // OBS-10. Matched case-insensitively at any depth; pino's built-in `redact` only takes fixed paths.
 const REDACT_KEYS = new Set(['password', 'currentpassword', 'newpassword', 'passwordhash', 'token', 'authorization', 'cookie']);

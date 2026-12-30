@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type { Request, RequestHandler, Response } from 'express';
+import type { NextFunction, Request, RequestHandler, Response, Router } from 'express';
 import { requestContext, type Logger } from './logger.js';
 
 const WELL_FORMED_REQUEST_ID = /^[A-Za-z0-9._-]{1,64}$/;
@@ -11,13 +11,33 @@ declare module 'express-serve-static-core' {
     reqId?: string;
     log?: Logger;
     route?: string;
+    mountPath?: string;
   }
 }
 
 /**
- * OBS-5: Express assigns `req.route` when a route matches, while `req.baseUrl` still holds
- * the mount path. Both are reset by the time the error handler or 'finish' runs, so the
- * full template is captured at assignment time.
+ * Mounts a router and records its registered path. `req.baseUrl` can't be used for the
+ * route template: routing is case-insensitive and baseUrl keeps the caller's spelling
+ * (`/AUTH/login`), which would break OBS-5 and let clients create metric series.
+ */
+export function mount(app: Router, path: string, router: Router) {
+  app.use(
+    path,
+    (_req: Request, res: Response, next: NextFunction) => {
+      res.locals.mountPath = path;
+      next();
+    },
+    router,
+    (_req: Request, res: Response, next: NextFunction) => {
+      res.locals.mountPath = undefined;
+      next();
+    },
+  );
+}
+
+/**
+ * OBS-5: Express assigns `req.route` when a route matches. By the time the error handler or
+ * 'finish' runs, the mount is no longer known, so the full template is captured then.
  */
 function captureRouteTemplate(req: Request, res: Response) {
   let current: unknown = undefined;
@@ -28,7 +48,8 @@ function captureRouteTemplate(req: Request, res: Response) {
     set(route: { path?: unknown } | undefined) {
       current = route;
       if (route && typeof route.path === 'string') {
-        res.locals.route = route.path === '/' && req.baseUrl ? req.baseUrl : `${req.baseUrl}${route.path}`;
+        const prefix = res.locals.mountPath ?? '';
+        res.locals.route = route.path === '/' && prefix ? prefix : `${prefix}${route.path}`;
       }
     },
   });
@@ -62,7 +83,7 @@ export function requestLogging(logger: Logger): RequestHandler {
       const route = routeOf(res);
       const durationMs = Math.round(Number(process.hrtime.bigint() - started) / 1e5) / 10;
       const userId = req.user?.id;
-      requestContext.run({ reqId }, () =>
+      requestContext.run({ reqId, logger }, () =>
         logger[levelFor(route, status)](
           { method: req.method, route, status, durationMs, ...(userId ? { userId } : {}), ...(aborted ? { aborted: true } : {}) },
           'request completed',
@@ -72,6 +93,6 @@ export function requestLogging(logger: Logger): RequestHandler {
     res.on('finish', () => complete(false));
     res.on('close', () => complete(!res.writableFinished));
 
-    requestContext.run({ reqId }, next);
+    requestContext.run({ reqId, logger }, next);
   };
 }

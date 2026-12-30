@@ -4,7 +4,7 @@ import helmet from 'helmet';
 import { config } from './config.js';
 import { errorHandler, errors } from './errors.js';
 import { healthRouter } from './health.js';
-import { requestLogging } from './http-context.js';
+import { mount, requestLogging } from './http-context.js';
 import { logger as defaultLogger, type Logger } from './logger.js';
 import { authRouter } from './auth/routes.js';
 import { meRouter } from './me/routes.js';
@@ -25,9 +25,9 @@ export function createApp(options: AppOptions = {}) {
   app.use(express.json({ limit: '10kb' }));
 
   app.use(healthRouter);
-  app.use('/auth', authRouter);
-  app.use('/me', meRouter);
-  app.use('/accounts', accountsRouter);
+  mount(app, '/auth', authRouter);
+  mount(app, '/me', meRouter);
+  mount(app, '/accounts', accountsRouter);
 
   app.use(() => {
     throw errors.notFound('Route');

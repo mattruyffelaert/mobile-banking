@@ -8,7 +8,7 @@ import { Prisma } from '@prisma/client';
 import { createApp } from '../src/app.js';
 import { prisma } from '../src/db.js';
 import { lifecycle } from '../src/lifecycle.js';
-import { createLogger, redact, REDACTED } from '../src/logger.js';
+import { createLogger, redact, REDACTED, requestContext } from '../src/logger.js';
 import { auth, registerUser } from './helpers.js';
 
 type Line = Record<string, any>;
@@ -169,6 +169,16 @@ describe('Observability (specs/features/004-observability.md)', () => {
       expect(text()).not.toContain('secretQuery');
     });
 
+    it('OBS-5: the route template keeps the registered spelling whatever case the client uses', async () => {
+      const { api, lines } = capture();
+      await api().post('/AUTH/LOGIN').send({ email: 'nobody@test.dev', password: 'Passw0rd!' });
+      await api().get('/Accounts/');
+      await settle();
+      expect(completed(lines()).map((l) => [l.route, l.status])).toEqual([
+        ['/auth/login', 401],
+        ['unmatched', 401],
+      ]);
+    });
     it('OBS-5: requests that match no route are logged as unmatched', async () => {
       const u = await registerUser();
       const { api, lines, text } = capture();
@@ -264,6 +274,20 @@ describe('Observability (specs/features/004-observability.md)', () => {
       for (const leak of ['leak@test.dev', 'LEAKEDHASH', 'leak2@test.dev', 'leak3@test.dev']) expect(text()).not.toContain(leak);
     });
 
+    it('OBS-9: Prisma error events are logged through the request logger with only their first line', async () => {
+      const raw: string[] = [];
+      const log = createLogger({ level: 'info', destination: { write: (s: string) => void raw.push(s) } });
+      await requestContext.run({ reqId: 'prisma-evt', logger: log }, async () => {
+        await prisma.$queryRawUnsafe('SELECT * FROM "NoSuchTable" WHERE email = $1', 'leak-evt@test.dev').catch(() => {});
+      });
+      const events = raw.map((s) => JSON.parse(s) as Line).filter((l) => l.prismaTarget);
+      expect(events.length).toBeGreaterThan(0);
+      for (const e of events) {
+        expect(e).toMatchObject({ level: 'error', reqId: 'prisma-evt' });
+        expect(e.msg).not.toContain('\n');
+      }
+      expect(raw.join('')).not.toContain('leak-evt@test.dev');
+    });
     it('OBS-10: passwords, hashes, tokens, secrets and bodies never reach the logs', async () => {
       const { api, text } = capture();
       const secrets = ['Regist3r-Secret', 'N3w-Secret-pw', 'L0gin-Fail-Secret', 'Bo0m-Secret-pw'];
