@@ -10,9 +10,9 @@ import { prisma } from '../src/db.js';
 import { createLogger } from '../src/logger.js';
 import { createMetricsApp, DURATION_BUCKETS, registry } from '../src/metrics.js';
 import { withContractCheck } from './contract.js';
-import { auth, registerUser } from './helpers.js';
+import { auth, registerUser, testAppOptions } from './helpers.js';
 
-const app = withContractCheck(createApp());
+const app = withContractCheck(createApp(testAppOptions));
 const api = () => request(app);
 const metricsApi = () => request(createMetricsApp());
 const infra = (path: string) => readFileSync(join(__dirname, '../../../infra', path), 'utf8');
@@ -211,7 +211,7 @@ describe('Metrics (specs/features/004-observability.md)', () => {
   it('OBS-11: an account becoming locked is logged at warn with userId and without email', async () => {
     const u = await registerUser();
     const raw: string[] = [];
-    const logged = withContractCheck(createApp({ logger: createLogger({ level: 'info', destination: { write: (s: string) => void raw.push(s) } }) }));
+    const logged = withContractCheck(createApp({ ...testAppOptions, logger: createLogger({ level: 'info', destination: { write: (s: string) => void raw.push(s) } }) }));
     for (let i = 0; i < 5; i++) await request(logged).post('/auth/login').send({ email: u.email, password: `Wrong${i}pass` });
     await settle();
     const events = raw.map((s) => JSON.parse(s)).filter((l) => l.msg === 'account locked');

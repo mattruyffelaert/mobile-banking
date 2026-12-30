@@ -27,7 +27,7 @@ capability is added as a feature spec in `specs/features/`.
 | [Authentication](features/001-authentication.md) | `AUTH` | Implemented |
 | [Login settings](features/002-login-settings.md) | `SET` | Implemented |
 | [Deposits and withdrawals](features/003-transactions.md) | `TXN` | Implemented |
-| [Observability and safe shutdown](features/004-observability.md) | `OBS` | Approved |
+| [Observability and safe shutdown](features/004-observability.md) | `OBS` | Implemented |
 
 ## Non-functional requirements
 - **NFR-1** Money is stored as integer cents.

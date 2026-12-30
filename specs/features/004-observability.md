@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | ID prefix | `OBS` |
-| Status | Approved |
+| Status | Implemented |
 | Owner | Droid (TASK-6) for mattruyffelaert |
 | Tiers touched | api / infra |
 
@@ -244,7 +244,14 @@ when no API pod is ready has no NFR-4 body, and the app shows "Request failed".
    `rate limited` line. Marks this spec Implemented and adds the CHANGELOG line.
 4. Follow-up: show the request ID on the mobile app's error states.
 
-New dependencies: `pino` and `prom-client` only. Request IDs, the rate limiter and
+New dependencies: `pino` and `prom-client` only. Environment variables for OBS-32:
+`RATE_LIMIT_LOGIN_MAX`, `RATE_LIMIT_LOGIN_WINDOW_MS`, `RATE_LIMIT_REGISTER_MAX` and
+`RATE_LIMIT_REGISTER_WINDOW_MS` (whole numbers; anything else fails startup). After a
+crash (OBS-37) the listener is not closed: until the in-flight requests finish (at most
+5 s), new requests get the `503` body rather than a refused connection. The rate limiter
+counts IPv6 clients per /64 and IPv4-mapped addresses as IPv4, and tracks at most
+100000 clients per route (the oldest window is forgotten first). `TRUST_PROXY` hop counts
+are limited to 0 to 10 and CIDR prefixes to /8 or narrower. Request IDs, the rate limiter and
 shutdown are small in-repo modules. OBS-15 and OBS-25 to OBS-29 are checked by tests
 that read the infra files; OBS-25 and OBS-27 are also shown firing in Grafana with
 screenshots on PR 2.
@@ -257,7 +264,7 @@ screenshots on PR 2.
    requests in the 5-minute window before it can fire.
 
 ## Acceptance checklist
-- [ ] OpenAPI updated
-- [ ] Migration added (if data changes): none needed
-- [ ] Tests reference every requirement ID
-- [ ] Mobile screens handle error states (429 uses the existing error message)
+- [x] OpenAPI updated
+- [x] Migration added (if data changes): none needed
+- [x] Tests reference every requirement ID
+- [x] Mobile screens handle error states (429 uses the existing error message)

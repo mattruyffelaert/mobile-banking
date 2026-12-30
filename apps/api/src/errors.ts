@@ -21,6 +21,8 @@ export const errors = {
   emailTaken: () => new AppError(409, 'EMAIL_TAKEN', 'That email is already registered'),
   insufficientFunds: () => new AppError(422, 'INSUFFICIENT_FUNDS', 'Insufficient funds'),
   notReady: (reason: string) => new AppError(503, 'NOT_READY', reason),
+  rateLimited: (retryAfterSeconds: number) =>
+    new AppError(429, 'RATE_LIMITED', `Too many attempts. Try again in ${retryAfterSeconds} seconds.`),
   locked: (until: Date) =>
     new AppError(423, 'ACCOUNT_LOCKED', `Too many failed attempts. Try again after ${until.toISOString()}`),
 };

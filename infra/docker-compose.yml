@@ -34,6 +34,8 @@ services:
   api:
     build: { context: ../apps/api, target: runtime }
     restart: unless-stopped
+    # OBS-36: covers the 10 s drain plus the 15 s shutdown timeout (NODE_ENV=production).
+    stop_grace_period: 30s
     environment:
       DATABASE_URL: postgresql://bank:${POSTGRES_PASSWORD:-bank_dev_pw}@db:5432/mobilebank
       JWT_SECRET: ${JWT_SECRET:-dev-only-change-me-in-production-0123456789}

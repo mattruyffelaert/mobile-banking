@@ -47,6 +47,11 @@ default `mobilebank_dev`); the **MobileBank > MobileBank API** dashboard and the
 `ApiHighErrorRate`, `ApiHighLatency` and `ApiNotReady` alert rules are provisioned from
 `infra/grafana/`. Change them there, not in the UI. No notification channel is set up,
 so alerts show in Grafana only.
+`POST /auth/login` and `POST /auth/register` are rate limited per client IP (10 per
+minute and 5 per 15 minutes, `429 RATE_LIMITED` with `Retry-After`; `RATE_LIMIT_*`
+variables). Behind a proxy or ingress, set `TRUST_PROXY` to the hop count (for example
+`1`). On `SIGTERM` the API fails `/readyz`, drains for `SHUTDOWN_DRAIN_MS`, then finishes
+in-flight requests within `SHUTDOWN_TIMEOUT_MS`. See `apps/api/.env.example`.
 Kubernetes: see `infra/k8s/` (`kubectl apply -k infra/k8s`).
 
 ## Checks

@@ -56,6 +56,12 @@ const lockouts = new client.Counter({
   help: 'Times an account became locked (OBS-23)',
   registers,
 });
+const rateLimited = new client.Counter({
+  name: 'bank_rate_limited_total',
+  help: 'Requests rejected by the /auth rate limiter, by route (OBS-31)',
+  labelNames: ['route'] as const,
+  registers,
+});
 new client.Gauge({
   name: 'bank_api_ready',
   help: '1 when the readiness check passes, else 0; evaluated on each scrape (OBS-24)',
@@ -69,10 +75,11 @@ new client.Gauge({
 withdrawalsRejected.labels('insufficient_funds').inc(0);
 for (const type of ['deposit', 'withdrawal']) idempotentReplays.labels(type).inc(0);
 for (const result of ['success', 'invalid_credentials', 'locked']) logins.labels(result).inc(0);
+for (const route of ['/auth/login', '/auth/register']) rateLimited.labels(route).inc(0);
 
 dataEvents.on('accountLocked', () => lockouts.inc());
 
-/** OBS-17 to OBS-22: everything is derived from the finished response, so routes stay unchanged. */
+/** OBS-17 to OBS-22, OBS-31: everything is derived from the finished response, so routes stay unchanged. */
 export function recordRequest(r: CompletedRequest) {
   if (UNINSTRUMENTED.has(r.route)) return;
   const labels = { method: METHODS.has(r.method) ? r.method : 'OTHER', route: r.route, status_code: String(r.status) };
@@ -86,6 +93,7 @@ export function recordRequest(r: CompletedRequest) {
     idempotentReplays.inc({ type: isWithdraw ? 'withdrawal' : 'deposit' });
   }
   if (r.errorCode === 'IDEMPOTENCY_CONFLICT') idempotencyConflicts.inc();
+  if (r.errorCode === 'RATE_LIMITED') rateLimited.inc({ route: r.route });
   if (r.route === '/auth/login') {
     if (r.status === 200) logins.inc({ result: 'success' });
     else if (r.errorCode === 'INVALID_CREDENTIALS') logins.inc({ result: 'invalid_credentials' });
