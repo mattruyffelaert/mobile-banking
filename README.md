@@ -39,8 +39,10 @@ Kubernetes: see `infra/k8s/` (`kubectl apply -k infra/k8s`).
 ## Checks
 
 ```bash
-cd apps/api && npm run typecheck && npm test      # 41 tests, real Postgres
-cd apps/mobile && npx @expo/agent-cli typecheck && npx @expo/agent-cli lint
-cd apps/mobile && npm test && npx expo export --platform web   # unit tests, web build
-node scripts/check-spec-coverage.mjs              # every requirement has a test (API or mobile)
+scripts/setup-worktree.sh   # once per clone or worktree: dependencies, .env, Postgres
+scripts/check-all.sh        # every merge gate, with a summary to paste into the PR
 ```
+
+`check-all.sh` runs the API typecheck, tests (real Postgres, one database per checkout) and
+build, the mobile typecheck, lint, tests and web build, spec coverage (only passing tests count) and the
+migration rules (`scripts/check-migrations.mjs`).

@@ -56,8 +56,16 @@ fails CI if any requirement in an `Implemented` spec has no test that names it, 
     and feeds gaps back to Droid.
 
 ### 5. Verify
-- Local gates (in `AGENTS.md`): API typecheck + tests, mobile typecheck + lint + tests + web
-  export, spec coverage.
+- **`scripts/check-all.sh`** runs every gate and prints a summary for the PR: API typecheck,
+  tests and build, mobile typecheck, lint, tests and web build, spec coverage, and migration
+  rules. GitHub Actions does not run on this repository's plan, so this local run is the merge gate.
+  - Spec coverage counts only tests that run and pass: skipped, todo and expected-to-fail
+    (`it.failing`, `test.fails`) tests don't cover a requirement.
+  - `scripts/check-migrations.mjs` fails if a committed migration changed, if `schema.prisma`
+    has changes with no migration, or if a new migration is destructive (drop, rename, type
+    change, NOT NULL) without a `-- destructive-ok: <reason>` line.
+  - Each checkout gets its own test database, so parallel worktrees and Droids don't collide.
+    `scripts/setup-worktree.sh` prepares a new worktree.
 - **`banking-reviewer` droid** reviews the diff against the spec and money-safety rules.
 - **`/review`** for a general local code review, **`/security-review`** for STRIDE/OWASP.
 - **Browser verification**: Droid opens the Expo web preview and clicks through the flow.

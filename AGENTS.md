@@ -13,7 +13,8 @@ Workflow for any change:
 2. Update `specs/api/openapi.yaml` if the API surface changes.
 3. Implement in `apps/api` (and `apps/mobile` if user-facing).
 4. Add tests that name the requirement IDs they cover, e.g. `it('TXN-3: rejects overdraft')`.
-5. Run the checks below. All must pass.
+5. Run `scripts/check-all.sh`. Every check must pass; paste its output into the PR as evidence
+   (GitHub Actions does not run on this repository, so this script is the merge gate).
 6. Mark the spec status `Implemented` and add a line to `specs/CHANGELOG.md`.
 
 ## Layout
@@ -27,15 +28,19 @@ Workflow for any change:
 
 ## Commands
 - Start Postgres (Droid Computer): `sudo service postgresql start`
+- Set up a fresh clone or worktree: `scripts/setup-worktree.sh` (or `--link-from <other checkout>` to reuse its node_modules)
+- All merge gates: `scripts/check-all.sh` (opt in to running it on every push: `git config core.hooksPath .githooks`)
 - API install: `cd apps/api && npm ci`
 - Migrate: `cd apps/api && npx prisma migrate deploy`
 - New migration: `cd apps/api && npx prisma migrate dev --name <change>`
-- API tests: `cd apps/api && npm test`
+- API tests: `cd apps/api && npm test` (each checkout gets its own test database, so worktrees can test in parallel)
 - API typecheck: `cd apps/api && npm run typecheck`
 - API dev server: `cd apps/api && npm run dev` (port 4000)
-- Mobile typecheck: `cd apps/mobile && npx tsc --noEmit`
+- Mobile typecheck and lint: `cd apps/mobile && npx @expo/agent-cli typecheck && npx @expo/agent-cli lint`
 - Mobile tests: `cd apps/mobile && npm test` (Jest with `jest-expo`; tests live in `apps/mobile/__tests__/*.test.ts(x)`)
 - Mobile web build: `cd apps/mobile && npx expo export --platform web`
+- Spec coverage: `node scripts/check-spec-coverage.mjs` (skipped and expected-to-fail tests don't count)
+- Migration rules: `node scripts/check-migrations.mjs`
 - Mobile web preview: `cd apps/mobile && npx expo start --web`
 
 ## Non-negotiable rules (banking domain)

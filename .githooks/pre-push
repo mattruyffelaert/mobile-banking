@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# Opt-in pre-push hook: runs every merge gate before a push leaves this machine.
+# Enable once per clone: git config core.hooksPath .githooks
+exec "$(git rev-parse --show-toplevel)/scripts/check-all.sh"
