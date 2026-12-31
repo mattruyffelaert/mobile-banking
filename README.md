@@ -51,8 +51,9 @@ so alerts show in Grafana only.
 `POST /auth/login` and `POST /auth/register` are rate limited per client IP (10 per
 minute and 5 per 15 minutes), as are `/accounts` (120 per minute) and `/me` (60 per
 minute), with `429 RATE_LIMITED` and `Retry-After` (`RATE_LIMIT_*` variables). Behind a
-proxy or ingress, set `TRUST_PROXY` to the hop count (for example `1`). On `SIGTERM` the API fails `/readyz`, drains for `SHUTDOWN_DRAIN_MS`, then finishes
-in-flight requests within `SHUTDOWN_TIMEOUT_MS`. See `apps/api/.env.example`.
+proxy or ingress, set `TRUST_PROXY` to the hop count (for example `1`). On `SIGTERM` the
+API fails `/readyz`, drains for `SHUTDOWN_DRAIN_MS`, then finishes in-flight requests
+within `SHUTDOWN_TIMEOUT_MS`. See `apps/api/.env.example`.
 Kubernetes: see `infra/k8s/` (`kubectl apply -k infra/k8s`).
 
 ### With Docker only (Windows, macOS or Linux)
