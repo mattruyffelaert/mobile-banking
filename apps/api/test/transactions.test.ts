@@ -107,6 +107,32 @@ describe('Deposits and withdrawals (specs/features/003-transactions.md)', () => 
     expect(acct.balanceCents).toBe(300);
   });
 
+  it('TXN-7: same-key withdrawals racing to drain the balance all return the original result', async () => {
+    const u = await registerUser();
+    await deposit(u.token, u.accountId, { amountCents: 1_000 });
+    const results = await Promise.all(
+      Array.from({ length: 10 }, () => withdraw(u.token, u.accountId, { amountCents: 1_000 }, 'drain')),
+    );
+    expect(results.map((r) => r.status).sort()).toEqual([200, 200, 200, 200, 200, 200, 200, 200, 200, 201]);
+    expect(new Set(results.map((r) => r.body.transaction.id)).size).toBe(1);
+    expect(results.filter((r) => r.headers['idempotent-replayed'] === 'true')).toHaveLength(9);
+    const acct = await prisma.account.findUniqueOrThrow({ where: { id: u.accountId } });
+    expect(acct.balanceCents).toBe(0);
+    expect(await prisma.transaction.count({ where: { accountId: u.accountId, type: 'WITHDRAWAL' } })).toBe(1);
+  });
+
+  it('TXN-7: a same-key request racing a different request with that key gets 409, not 422', async () => {
+    const u = await registerUser();
+    await deposit(u.token, u.accountId, { amountCents: 1_000 });
+    const [a, b] = await Promise.all([
+      withdraw(u.token, u.accountId, { amountCents: 1_000 }, 'mixed'),
+      withdraw(u.token, u.accountId, { amountCents: 600 }, 'mixed'),
+    ]);
+    expect([a.status, b.status].sort()).toEqual([201, 409]);
+    const acct = await prisma.account.findUniqueOrThrow({ where: { id: u.accountId } });
+    expect([0, 400]).toContain(acct.balanceCents);
+  });
+
   it('TXN-7: reusing a key for a different request is a 409', async () => {
     const u = await registerUser();
     await deposit(u.token, u.accountId, { amountCents: 700 }, 'key-2');
