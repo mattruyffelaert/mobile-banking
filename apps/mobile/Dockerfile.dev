@@ -1,0 +1,12 @@
+# syntax=docker/dockerfile:1
+# Expo web dev server for local development (infra/docker-compose.dev.yml). Not for production:
+# it runs as root and serves an unminified development bundle.
+FROM node:22-slim
+WORKDIR /app
+COPY package.json package-lock.json ./
+RUN npm ci --no-audit --no-fund
+COPY . .
+# CI=1: no interactive prompts and no file watching (the source is baked into the image).
+ENV CI=1 EXPO_NO_TELEMETRY=1
+EXPOSE 8081
+CMD ["npx", "expo", "start", "--web", "--port", "8081"]

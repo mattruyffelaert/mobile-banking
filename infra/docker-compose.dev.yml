@@ -1,0 +1,32 @@
+# Local dev stack: everything in docker-compose.yml (Postgres, migrations, the API and, when the
+# file has them, Prometheus, Loki, Alloy and Grafana), plus the demo user and the Expo web app.
+# Start it with scripts/dev.ps1 (on Windows: scripts\dev.cmd up), or directly:
+#   docker compose -f infra/docker-compose.yml -f infra/docker-compose.dev.yml up --build
+# Ports and secrets come from infra/.env; see infra/.env.example.
+services:
+  # Creates demo@mobilebank.dev / Demo1234 once; does nothing if the user exists.
+  seed:
+    build: { context: ../apps/api, target: migrator }
+    command: ["sh", "-c", "npx prisma generate > /dev/null && npx tsx prisma/seed.ts"]
+    environment:
+      DATABASE_URL: postgresql://bank:${POSTGRES_PASSWORD:-bank_dev_pw}@db:5432/mobilebank
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+    restart: "no"
+
+  # Expo web dev server. The source is copied into the image, so pick up code changes with
+  # `scripts/dev.ps1 up` (it rebuilds); there is no file watching across the Windows bind mount.
+  web:
+    build: { context: ../apps/mobile, dockerfile: Dockerfile.dev }
+    restart: unless-stopped
+    environment:
+      # The browser runs on the host, so the app calls the API through its published port.
+      EXPO_PUBLIC_API_URL: ${EXPO_PUBLIC_API_URL:-http://localhost:${API_PORT:-4000}}
+      # Expo Go on a phone: set to http://<this computer's LAN IP>:8081 in infra/.env.
+      EXPO_PACKAGER_PROXY_URL: ${EXPO_PACKAGER_PROXY_URL:-}
+    ports:
+      - "${WEB_PORT:-8081}:8081"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:8081/status').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      start_period: 60s
