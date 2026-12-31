@@ -1,22 +1,30 @@
-# Weekly, grouped dependency updates. GitHub Actions doesn't run here, so run
-# scripts/check-all.sh on a Dependabot branch before merging it.
+# Dependency updates run weekly, Monday 06:00 UTC.
+# - Minor and patch updates come as one grouped PR per ecosystem.
+# - Major versions are ignored here. Each one is tracked as an issue labeled `dependencies`
+#   and upgraded on purpose in its own PR.
+# CI runs on Dependabot PRs like any other: merge one when its checks are green.
 version: 2
 updates:
   - package-ecosystem: npm
     directory: /apps/api
-    schedule: { interval: weekly }
+    schedule: { interval: weekly, day: monday, time: "06:00" }
     open-pull-requests-limit: 5
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
     groups:
       api-minor-and-patch:
         update-types: [minor, patch]
 
   - package-ecosystem: npm
     directory: /apps/mobile
-    schedule: { interval: weekly }
+    schedule: { interval: weekly, day: monday, time: "06:00" }
     open-pull-requests-limit: 5
-    # Expo pins these to the SDK; upgrade them with `npx @expo/agent-cli install --fix`
-    # or an SDK upgrade, not one by one. Security updates still arrive.
     ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+      # Expo pins these to the SDK. Upgrade them with `npx @expo/agent-cli install --fix`
+      # or an SDK upgrade, not one by one.
       - dependency-name: "expo"
       - dependency-name: "expo-*"
       - dependency-name: "@expo/*"
@@ -29,10 +37,22 @@ updates:
       mobile-minor-and-patch:
         update-types: [minor, patch]
 
-  - package-ecosystem: github-actions
-    directory: /
-    schedule: { interval: monthly }
-
   - package-ecosystem: docker
     directory: /apps/api
-    schedule: { interval: monthly }
+    schedule: { interval: weekly, day: monday, time: "06:00" }
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+    groups:
+      docker-minor-and-patch:
+        update-types: [minor, patch]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: weekly, day: monday, time: "06:00" }
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+    groups:
+      actions-minor-and-patch:
+        update-types: [minor, patch]

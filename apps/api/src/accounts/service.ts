@@ -37,7 +37,17 @@ export async function moveMoney(input: MoveMoneyInput): Promise<{ transaction: T
   if (existing) return replayOrConflict(existing, input);
 
   try {
-    const transaction = await prisma.$transaction(async (tx) => {
+    const result = await prisma.$transaction(async (tx) => {
+      if (input.idempotencyKey) {
+        // Same-key requests queue here until the first one commits, then replay its result
+        // instead of re-running the balance check against money it already moved (TXN-7).
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${input.accountId}), hashtext(${input.idempotencyKey}))`;
+        const earlier = await tx.transaction.findUnique({
+          where: { accountId_idempotencyKey: { accountId: input.accountId, idempotencyKey: input.idempotencyKey } },
+        });
+        if (earlier) return { kind: 'replay' as const, transaction: earlier };
+      }
+
       // Single conditional UPDATE: Postgres row-locks and re-checks the WHERE, so
       // concurrent withdrawals can't both pass the balance check (TXN-6).
       const updated =
@@ -53,7 +63,7 @@ export async function moveMoney(input: MoveMoneyInput): Promise<{ transaction: T
       if (updated.count === 0) throw errors.insufficientFunds();
 
       const account = await tx.account.findUniqueOrThrow({ where: { id: input.accountId } });
-      return tx.transaction.create({
+      const created = await tx.transaction.create({
         data: {
           accountId: input.accountId,
           type: input.type,
@@ -63,10 +73,13 @@ export async function moveMoney(input: MoveMoneyInput): Promise<{ transaction: T
           idempotencyKey: input.idempotencyKey,
         },
       });
+      return { kind: 'created' as const, transaction: created };
     });
-    return { transaction, replayed: false };
+    if (result.kind === 'replay') return replayOrConflict(result.transaction, input);
+    return { transaction: result.transaction, replayed: false };
   } catch (e) {
-    // Two requests with the same key raced; the loser returns the winner's result.
+    // Safety net: same-key requests are serialized by the advisory lock above, so this
+    // only fires if a keyed row is ever inserted without taking that lock.
     if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002') {
       const winner = await findReplay(input.accountId, input.idempotencyKey);
       if (winner) return replayOrConflict(winner, input);

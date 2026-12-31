@@ -29,6 +29,8 @@ describe('parseDollars', () => {
     ['$25.50', 2550],
     ['  12.3  ', 1230],
     ['1,234.56', 123_456],
+    ['000025', 2500],
+    ['0000010000.00', 1_000_000],
   ])('NFR-1: parses %j to %i integer cents', (input, cents) => {
     expect(parseDollars(input)).toEqual({ cents });
   });
@@ -64,14 +66,15 @@ describe('parseDollars', () => {
     expect(parseDollars('99999')).toEqual({ error: 'Maximum per transaction is $10,000.00' });
   });
 
-  // Known bug: amounts of $100,000 or more (6+ dollar digits) fail the format regex and get the
-  // "Enter an amount like..." message instead of the limit message. Change to it() once fixed.
-  it.failing('TXN-4: says $100,000 and up is over the limit, not badly formatted', () => {
+  it('TXN-4: says $100,000 and up is over the limit, not badly formatted', () => {
     expect(parseDollars('100000')).toEqual({ error: 'Maximum per transaction is $10,000.00' });
+    expect(parseDollars('100,000')).toEqual({ error: 'Maximum per transaction is $10,000.00' });
     expect(parseDollars('250,000')).toEqual({ error: 'Maximum per transaction is $10,000.00' });
+    expect(parseDollars('$250000.00')).toEqual({ error: 'Maximum per transaction is $10,000.00' });
+    expect(parseDollars('1'.repeat(400))).toEqual({ error: 'Maximum per transaction is $10,000.00' });
   });
 
-  it.each(['', '   ', 'abc', '-5', '1.234', '1e3', '12,34.5.6', '25 dollars', '$'])(
+  it.each(['', '   ', 'abc', '-5', '+5', '1.234', '1e3', '0x10', '1_000', '12..5', '1.2.3', '12 000', '12,34.5.6', '25 dollars', '$', '.'])(
     'TXN-4: rejects %j as not an amount',
     (input) => {
       expect(parseDollars(input)).toEqual({ error: 'Enter an amount like 25 or 25.50' });

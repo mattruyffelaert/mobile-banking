@@ -1,5 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import bcrypt from 'bcryptjs';
 import { api, auth, registerUser } from './helpers.js';
+import { prisma } from '../src/db.js';
 
 describe('Login settings (specs/features/002-login-settings.md)', () => {
   it('SET-1: change email with the current password; new email works for login', async () => {
@@ -45,6 +47,24 @@ describe('Login settings (specs/features/002-login-settings.md)', () => {
     }
     const fifth = await api().patch('/me/password').set(auth(u.token)).send({ currentPassword: 'Wrong1234', newPassword: 'Another1pw' });
     expect(fifth.status).toBe(423);
+  });
+
+  it('SET-4: concurrent wrong current passwords check at most 5 passwords, then lock', async () => {
+    const u = await registerUser();
+    const { passwordHash } = await prisma.user.findUniqueOrThrow({ where: { email: u.email } });
+    const spy = vi.spyOn(bcrypt, 'compare');
+    try {
+      await Promise.all(
+        Array.from({ length: 15 }, (_, i) =>
+          api().patch('/me/password').set(auth(u.token)).send({ currentPassword: `Wrong${i}x`, newPassword: 'Another1Pass' }),
+        ),
+      );
+      expect(spy.mock.calls.filter((c) => c[1] === passwordHash).length).toBeLessThanOrEqual(5);
+    } finally {
+      spy.mockRestore();
+    }
+    const right = await api().patch('/me/email').set(auth(u.token)).send({ newEmail: 'later@test.dev', currentPassword: u.password });
+    expect(right.status).toBe(423);
   });
 
   it('SET-5: password change returns a fresh token that works', async () => {

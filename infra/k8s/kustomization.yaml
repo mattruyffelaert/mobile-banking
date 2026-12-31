@@ -7,3 +7,11 @@ resources:
   - postgres.yaml
   - migrate-job.yaml
   - api.yaml
+# CI publishes both images on every push to main, tagged `latest` and with the commit SHA.
+# To deploy a specific commit: kustomize edit set image ghcr.io/mattruyffelaert/mobilebank-api=ghcr.io/mattruyffelaert/mobilebank-api:<sha>
+# (and the same for -migrator).
+images:
+  - name: ghcr.io/mattruyffelaert/mobilebank-api
+    newTag: latest
+  - name: ghcr.io/mattruyffelaert/mobilebank-api-migrator
+    newTag: latest

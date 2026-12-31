@@ -1,5 +1,6 @@
 # Local 3-tier stack with a persistent database volume, plus Prometheus, Loki, Alloy
 # and Grafana for metrics, logs, the dashboard and alerts (specs/features/004-observability.md).
+#   node scripts/ensure-local-env.mjs      # once: writes a random JWT_SECRET to infra/.env
 #   docker compose -f infra/docker-compose.yml up --build
 #   Grafana: http://localhost:3000 (admin / ${GRAFANA_ADMIN_PASSWORD:-mobilebank_dev})
 # Data lives in the named volume `pgdata` and survives `down`/`up`.
@@ -38,7 +39,8 @@ services:
     stop_grace_period: 30s
     environment:
       DATABASE_URL: postgresql://bank:${POSTGRES_PASSWORD:-bank_dev_pw}@db:5432/mobilebank
-      JWT_SECRET: ${JWT_SECRET:-dev-only-change-me-in-production-0123456789}
+      # No default: the image runs with NODE_ENV=production, which refuses a placeholder (AUTH-10).
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in infra/.env or the shell. node scripts/ensure-local-env.mjs writes a random one}
       PORT: "4000"
       METRICS_PORT: "9464" # scraped by prometheus on the compose network, not published
       LOG_LEVEL: ${LOG_LEVEL:-info}

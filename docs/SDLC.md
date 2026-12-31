@@ -56,11 +56,12 @@ fails CI if any requirement in an `Implemented` spec has no test that names it, 
     and feeds gaps back to Droid.
 
 ### 5. Verify
-- **`scripts/check-all.sh`** runs every gate and prints a summary for the PR: API typecheck,
-  tests and build, mobile typecheck, lint, tests and web build, spec coverage, and migration
-  rules. GitHub Actions does not run on this repository's plan, so this local run is the merge gate.
-  - Spec coverage counts only tests that run and pass: skipped, todo and expected-to-fail
-    (`it.failing`, `test.fails`) tests don't cover a requirement.
+- **`scripts/check-all.sh`** runs the same gates as CI, locally, and prints a summary: API
+  typecheck, tests and build, mobile typecheck, lint, tests and web build, spec coverage, and
+  migration rules. Run it before pushing (or opt in to the pre-push hook) so CI holds no surprises.
+  - Spec coverage: skipped, todo and expected-to-fail (`it.failing`, `test.fails`) tests don't
+    cover a requirement. CI reads the test files; `check-all.sh` also reads the test results, so
+    there only tests that passed count.
   - `scripts/check-migrations.mjs` fails if a committed migration changed, if `schema.prisma`
     has changes with no migration, or if a new migration is destructive (drop, rename, type
     change, NOT NULL) without a `-- destructive-ok: <reason>` line.
@@ -72,11 +73,29 @@ fails CI if any requirement in an `Implemented` spec has no test that names it, 
 
 ### 6. Ship
 - Droid commits, pushes, and opens the PR (with screenshots/video of UI changes).
-- **GitHub Actions** (`.github/workflows/ci.yml`) re-runs every gate with a real Postgres.
+- **GitHub Actions** (`.github/workflows/ci.yml`) runs every gate with a real Postgres on every
+  PR and every push to `main`. A PR is done when CI is green; the `check-all.sh` output in the
+  PR is optional.
+- **Images.** Once every gate passes, the `images` job builds the API's two Dockerfile targets
+  (`apps/api/Dockerfile`):
+  - `runtime` → `ghcr.io/mattruyffelaert/mobilebank-api`
+  - `migrator` → `ghcr.io/mattruyffelaert/mobilebank-api-migrator` (runs `prisma migrate deploy`)
+
+  On a PR the images are only built, so a broken Dockerfile fails CI. On a push to `main` they
+  are also pushed to GitHub Container Registry, tagged with the full commit SHA and `latest`,
+  using the workflow's `GITHUB_TOKEN`. Builds use the buildx GitHub Actions cache. GHCR creates
+  the packages as private, so a cluster needs them made public or an `imagePullSecret`.
+- **Required checks are not configured yet.** The owner turns them on in a ruleset or branch
+  protection for `main`. Until then GitHub doesn't block merging a red PR, and Factory's PR
+  auto-fix, which wakes the PR's agent only when a required check fails, stays quiet. Check
+  `gh pr checks <n>` before merging.
 - **Automated Code Review** (`/install-code-review`) reviews every PR on GitHub/GitLab.
 - **`/fix-pull-request`** resolves failing checks, conflicts, and review comments.
-- Deploy: `infra/docker-compose.yml` locally, `infra/k8s/` (kustomize) for a cluster. CI
-  builds the `runtime` and `migrator` images, runs the migration Job, then rolls the Deployment.
+- Deploy: `infra/docker-compose.yml` locally, `infra/k8s/` (kustomize) for a cluster. The
+  manifests use the published images (`latest` by default; pin a commit with
+  `kustomize edit set image`). CI doesn't deploy yet: there is no cluster. The rollout order
+  is: run the migration Job (`infra/k8s/migrate-job.yaml`), wait for it, then roll the
+  Deployment.
 
 ### 7. Operate and learn
 - **Automations**: scheduled or event-driven Droid runs (nightly dependency audit, weekly
@@ -131,10 +150,10 @@ A bug is code that contradicts a spec, or a gap the spec never covered. The loop
    (`it('TXN-7: same-key retries racing to drain the balance all replay')`). Put the failing
    output in the PR. Races get a concurrency test that runs in a loop (for example 50 times)
    before the PR opens.
-4. **Fix, check, review.** `scripts/check-all.sh` must pass; run `banking-reviewer` on money,
-   auth or data changes.
-5. **PR.** Title says what changes; the body has `Closes #<issue>`, the failing-before output,
-   and the `check-all.sh` output.
+4. **Fix, check, review.** `scripts/check-all.sh` passes locally; run `banking-reviewer` on
+   money, auth or data changes.
+5. **PR.** Title says what changes; the body has `Closes #<issue>` and the failing-before output.
+   The fix is done when CI is green on the PR.
 
 ### Severity
 

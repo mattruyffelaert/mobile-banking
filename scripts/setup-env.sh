@@ -29,8 +29,9 @@ for db in mobilebank mobilebank_test; do
     || sudo -u postgres createdb -O bank "$db"
 done
 
+node "$REPO_DIR/scripts/ensure-local-env.mjs"
+
 cd "$REPO_DIR/apps/api"
-[ -f .env ] || cp .env.example .env
 npm ci
 npx prisma generate
 npx prisma migrate deploy

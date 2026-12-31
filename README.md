@@ -40,7 +40,8 @@ stdout (`LOG_LEVEL`, default `info`), each with the request's `X-Request-Id`.
 (database reachable). `/health` is a deprecated alias of `/readyz`. Prometheus metrics
 are served on a separate port, `http://localhost:9464/metrics` (`METRICS_PORT`), never on
 the API port.
-With Docker: `docker compose -f infra/docker-compose.yml up --build` starts the API,
+With Docker: `node scripts/ensure-local-env.mjs` once (it writes a random `JWT_SECRET` to the
+gitignored `infra/.env`), then `docker compose -f infra/docker-compose.yml up --build` starts the API,
 Postgres, Prometheus, Loki, Alloy (ships the API's logs to Loki) and Grafana. Open
 Grafana at http://localhost:3000 (user `admin`, password `GRAFANA_ADMIN_PASSWORD`,
 default `mobilebank_dev`); the **MobileBank > MobileBank API** dashboard and the
@@ -58,9 +59,10 @@ Kubernetes: see `infra/k8s/` (`kubectl apply -k infra/k8s`).
 
 ```bash
 scripts/setup-worktree.sh   # once per clone or worktree: dependencies, .env, Postgres
-scripts/check-all.sh        # every merge gate, with a summary to paste into the PR
+scripts/check-all.sh        # the CI gates, run locally, with a summary
 ```
 
-`check-all.sh` runs the API typecheck, tests (real Postgres, one database per checkout) and
+CI (`.github/workflows/ci.yml`) runs on every PR and every push to `main`; a PR is ready when
+CI is green. `check-all.sh` runs the same gates locally: the API typecheck, tests (real Postgres, one database per checkout) and
 build, the mobile typecheck, lint, tests and web build, spec coverage (only passing tests count) and the
 migration rules (`scripts/check-migrations.mjs`).

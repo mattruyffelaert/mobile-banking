@@ -15,7 +15,7 @@ spec:
       terminationGracePeriodSeconds: 30 # OBS-15
       containers:
         - name: api
-          image: ghcr.io/your-org/mobilebank-api:latest
+          image: ghcr.io/mattruyffelaert/mobilebank-api:latest
           ports:
             - containerPort: 4000
           env:
