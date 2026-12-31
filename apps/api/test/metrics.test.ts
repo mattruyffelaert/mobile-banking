@@ -289,9 +289,10 @@ describe('Alerts, dashboard and local stack as code (specs/features/004-observab
     for (const name of ['prometheus', 'loki', 'alloy', 'grafana']) {
       expect(s[name].image).toMatch(/:v?\d+\.\d+\.\d+$/);
     }
-    expect(s.grafana.ports).toEqual(['3000:3000']);
+    // Host ports default to 3000 and 4000; infra/.env can move them if they are taken locally.
+    expect(s.grafana.ports).toEqual(['${GRAFANA_PORT:-3000}:3000']);
     for (const name of ['prometheus', 'loki', 'alloy']) expect(s[name].ports).toBeUndefined();
-    expect(s.api.ports).toEqual(['4000:4000']);
+    expect(s.api.ports).toEqual(['${API_PORT:-4000}:4000']);
     expect(s.grafana.environment.GF_SECURITY_ADMIN_PASSWORD).toMatch(/^\$\{GRAFANA_ADMIN_PASSWORD:-.+\}$/);
     expect(s.alloy.volumes).toContain('/var/run/docker.sock:/var/run/docker.sock:ro');
     expect(s.grafana.volumes).toEqual(

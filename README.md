@@ -55,6 +55,29 @@ variables). Behind a proxy or ingress, set `TRUST_PROXY` to the hop count (for e
 in-flight requests within `SHUTDOWN_TIMEOUT_MS`. See `apps/api/.env.example`.
 Kubernetes: see `infra/k8s/` (`kubectl apply -k infra/k8s`).
 
+### With Docker only (Windows, macOS or Linux)
+
+Needs Docker Desktop (Linux containers) and Git; no Node or Postgres on the computer. One command
+builds and starts Postgres with the demo user, the API, the Expo web app and, when the compose file
+has it, Grafana, then waits until everything answers and prints the URLs:
+
+```powershell
+scripts\dev.cmd up        # Windows (PowerShell or cmd)
+pwsh scripts/dev.ps1 up   # macOS or Linux with PowerShell 7
+```
+
+`down` stops everything and keeps the database, `reset` deletes the database and starts again,
+and `logs [service]` follows the logs. The app is at http://localhost:8081, the API at
+http://localhost:4000.
+
+The first run creates `infra/.env` (not committed) with a random `JWT_SECRET`. If a port is
+taken (often 5432 by a local PostgreSQL), the script says which one; set `DB_PORT`, `API_PORT`,
+`WEB_PORT` or `GRAFANA_PORT` in `infra/.env` to move it (see `infra/.env.example`). Without
+PowerShell, the same stack is
+`docker compose -f infra/docker-compose.yml -f infra/docker-compose.dev.yml up --build`, after
+`node scripts/ensure-local-env.mjs` (or after adding a `JWT_SECRET` of 32 or more random
+characters to `infra/.env` by hand).
+
 ## Checks
 
 ```bash

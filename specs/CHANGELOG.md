@@ -2,6 +2,7 @@
 
 Newest first. One line per spec change that reached `main`.
 
+- 2026-12-31 — OBS-29: the Grafana host port defaults to 3000 and can be moved with `GRAFANA_PORT` (local dev tooling; no behavior change).
 - 2026-12-30 — OBS-38: the mobile app shows the request ID (`Reference: <id>`) under API errors.
 - 2026-12-30 — OBS: observability and safe shutdown implemented (request IDs, JSON logs, /livez and /readyz, Prometheus metrics, Grafana dashboard and alerts, /auth rate limit, bounded shutdown).
 - 2026-12-30 — AUTH-10 (new): production refuses to start with a missing, short or placeholder `JWT_SECRET` (issue #5). AUTH-4 and AUTH-7 now say tokens are HS256 with `iat` and `exp` and at most 60 minutes long, and that anything else is invalid. NFR-3 matches. Auth spec gains Limits and abuse cases.

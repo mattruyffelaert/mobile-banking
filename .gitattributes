@@ -1,0 +1,13 @@
+# Text files are stored with LF and checked out with LF everywhere, Windows included.
+# Shell scripts, Dockerfiles, compose and YAML files, SQL migrations and the app sources run
+# inside Linux containers, where CRLF breaks shebangs and shell syntax and changes migration
+# checksums, so core.autocrlf=true on Windows must not convert them.
+* text=auto eol=lf
+
+# cmd.exe needs CRLF in batch files.
+*.cmd text eol=crlf
+*.bat text eol=crlf
+
+*.png binary
+*.jpg binary
+*.ico binary

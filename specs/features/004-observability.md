@@ -153,7 +153,7 @@ that names the dashboard. Thresholds live only in those files.
 - **OBS-29** `infra/docker-compose.yml` adds Prometheus (scrapes `api:9464` every 15s),
   Loki, Grafana Alloy (ships the `api` container's stdout to Loki with `service` and
   `level` labels; dev only, Docker socket mounted read-only) and Grafana. Grafana is
-  published on port 3000 with data sources, the dashboard and alert rules provisioned
+  published on port 3000 (`GRAFANA_PORT` can move the host port) with data sources, the dashboard and alert rules provisioned
   on start, and the admin password from `GRAFANA_ADMIN_PASSWORD` (dev default, like
   `POSTGRES_PASSWORD`). Port 9464, Prometheus and Loki are not published on the host.
   Image versions are pinned. Checked by a test that reads the file, plus a manual
