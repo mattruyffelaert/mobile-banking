@@ -1,8 +1,13 @@
 import request from 'supertest';
-import { createApp } from '../src/app.js';
+import { createApp, type AppOptions } from '../src/app.js';
 import { withContractCheck } from './contract.js';
 
-export const app = withContractCheck(createApp());
+/** OBS-32: test apps lift the /auth rate limits; OBS-30 to OBS-32 tests build their own app. */
+export const testAppOptions = {
+  rateLimit: { login: { limit: 1_000_000 }, register: { limit: 1_000_000 } },
+} satisfies AppOptions;
+
+export const app = withContractCheck(createApp(testAppOptions));
 export const api = () => request(app);
 
 let counter = 0;
