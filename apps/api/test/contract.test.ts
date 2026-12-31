@@ -65,6 +65,29 @@ paths:
     expect(check('GET', `/things/${id}?x=1`, 200, { 'content-type': 'application/json', 'x-documented': 'y' }, { id })).toEqual([]);
   });
 
+  it('leaves out paths served from their own servers, such as the metrics port', () => {
+    const { check: checkOther } = loadContract(`
+openapi: 3.1.0
+info: { title: t, version: '1' }
+paths:
+  /metrics:
+    servers: [{ url: 'http://localhost:9464' }]
+    get: { responses: { '200': { description: ok } } }
+components:
+  responses:
+    Error:
+      description: error
+      content: { application/json: { schema: { type: object, required: [error] } } }
+`);
+    expect(checkOther('GET', '/metrics', 200, {}, 'x')).toEqual(['GET /metrics → 200: route is not in openapi.yaml']);
+    expect(checkOther('GET', '/metrics', 404, {}, { error: { code: 'NOT_FOUND', message: 'nope' } })).toEqual([]);
+  });
+
+  it('matches paths the way Express routes them: any case, optional trailing slash', () => {
+    expect(check('GET', `/THINGS/${id}/`, 200, {}, { id })).toEqual([]);
+    expect(check('GET', `/things/${id}/extra`, 200, {}, { id })).toEqual([`GET /things/${id}/extra → 200: route is not in openapi.yaml`]);
+  });
+
   it('flags undocumented routes, statuses, headers and fields, and schema mismatches', () => {
     expect(check('POST', `/things/${id}`, 200, {}, {})).toEqual([`POST /things/${id} → 200: route is not in openapi.yaml`]);
     expect(check('GET', `/things/${id}`, 418, {}, {})).toEqual(['GET /things/{id} → 418: status 418 is not documented for GET /things/{id}']);

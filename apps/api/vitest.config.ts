@@ -6,7 +6,7 @@ const testEnv = loadEnv({ path: '.env.test' }).parsed ?? {};
 
 export default defineConfig({
   test: {
-    env: { ...testEnv, DATABASE_URL: testDatabaseUrl() },
+    env: { LOG_LEVEL: 'silent', ...testEnv, DATABASE_URL: testDatabaseUrl() },
     globalSetup: './test/global-setup.ts',
     setupFiles: ['./test/setup.ts'],
     fileParallelism: false, // test files share this checkout's database

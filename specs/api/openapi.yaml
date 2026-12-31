@@ -4,24 +4,54 @@ info:
   version: 1.0.0
   description: |
     Application tier of MobileBank. This file is the contract between apps/mobile and apps/api.
-    Requirement IDs (AUTH-*, SET-*, TXN-*) point to specs/features/*.md.
+    Requirement IDs (AUTH-*, SET-*, TXN-*, OBS-*) point to specs/features/*.md.
+    Every response on the API port carries an X-Request-Id header; clients may send one (OBS-1).
+    After a crash any route may return 503 NOT_READY while the process exits (OBS-37).
 servers:
   - url: http://localhost:4000
 security:
   - bearer: []
 paths:
-  /health:
+  /livez:
+    parameters: [{ $ref: '#/components/parameters/RequestId' }]
     get:
       security: []
-      summary: Liveness + DB check
+      summary: Liveness. Never touches the database (OBS-12)
       responses:
         '200':
-          description: OK
-          content:
-            application/json:
-              schema: { type: object, additionalProperties: false, required: [status], properties: { status: { const: ok } } }
-        '500': { $ref: '#/components/responses/Error' }
+          description: Process is up
+          headers: { X-Request-Id: { $ref: '#/components/headers/X-Request-Id' } }
+          content: { application/json: { schema: { type: object, additionalProperties: false, required: [status], properties: { status: { type: string, const: ok } } } } }
+  /readyz:
+    parameters: [{ $ref: '#/components/parameters/RequestId' }]
+    get:
+      security: []
+      summary: Readiness. Database reachable and not shutting down (OBS-13, OBS-34)
+      responses:
+        '200': { $ref: '#/components/responses/Ready' }
+        '503': { description: 'NOT_READY: database unreachable or slow, shutting down, or crashed (OBS-13, OBS-34, OBS-37)', $ref: '#/components/responses/Error' }
+  /health:
+    parameters: [{ $ref: '#/components/parameters/RequestId' }]
+    get:
+      security: []
+      deprecated: true
+      summary: Deprecated alias of /readyz; body changed from status ok to status ready (OBS-14)
+      responses:
+        '200': { $ref: '#/components/responses/Ready' }
+        '503': { description: 'NOT_READY: database unreachable or slow, shutting down, or crashed (OBS-13, OBS-34, OBS-37)', $ref: '#/components/responses/Error' }
+  /metrics:
+    servers:
+      - url: http://localhost:9464
+        description: Metrics port (METRICS_PORT), not exposed on the public API port (OBS-16)
+    get:
+      security: []
+      summary: Prometheus metrics (OBS-16 to OBS-24)
+      responses:
+        '200':
+          description: Prometheus text exposition format
+          content: { text/plain: { schema: { type: string } } }
   /auth/register:
+    parameters: [{ $ref: '#/components/parameters/RequestId' }]
     post:
       security: []
       summary: Register a user and open a checking account (AUTH-1..3)
@@ -40,7 +70,11 @@ paths:
         '201': { $ref: '#/components/responses/Session' }
         '400': { $ref: '#/components/responses/Error' }
         '409': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '500': { $ref: '#/components/responses/Error' }
+        '503': { description: 'NOT_READY after a crash, until the process exits (OBS-37)', $ref: '#/components/responses/Error' }
   /auth/login:
+    parameters: [{ $ref: '#/components/parameters/RequestId' }]
     post:
       security: []
       summary: Log in (AUTH-4..6)
@@ -59,13 +93,20 @@ paths:
         '400': { $ref: '#/components/responses/Error' }
         '401': { $ref: '#/components/responses/Error' }
         '423': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '500': { $ref: '#/components/responses/Error' }
+        '503': { description: 'NOT_READY after a crash, until the process exits (OBS-37)', $ref: '#/components/responses/Error' }
   /me:
+    parameters: [{ $ref: '#/components/parameters/RequestId' }]
     get:
       summary: Current user (AUTH-9)
       responses:
         '200': { $ref: '#/components/responses/UserOnly' }
         '401': { $ref: '#/components/responses/Unauthorized' }
+        '500': { $ref: '#/components/responses/Error' }
+        '503': { description: 'NOT_READY after a crash, until the process exits (OBS-37)', $ref: '#/components/responses/Error' }
   /me/email:
+    parameters: [{ $ref: '#/components/parameters/RequestId' }]
     patch:
       summary: Change login email (SET-1, SET-2, SET-4)
       requestBody:
@@ -84,7 +125,10 @@ paths:
         '401': { description: 'Wrong currentPassword (INVALID_CREDENTIALS, SET-4) or no valid token (UNAUTHORIZED, AUTH-7)', $ref: '#/components/responses/Error' }
         '409': { $ref: '#/components/responses/Error' }
         '423': { $ref: '#/components/responses/Error' }
+        '500': { $ref: '#/components/responses/Error' }
+        '503': { description: 'NOT_READY after a crash, until the process exits (OBS-37)', $ref: '#/components/responses/Error' }
   /me/password:
+    parameters: [{ $ref: '#/components/parameters/RequestId' }]
     patch:
       summary: Change password; returns a fresh token (SET-3..5)
       requestBody:
@@ -102,7 +146,10 @@ paths:
         '400': { $ref: '#/components/responses/Error' }
         '401': { $ref: '#/components/responses/Error' }
         '423': { $ref: '#/components/responses/Error' }
+        '500': { $ref: '#/components/responses/Error' }
+        '503': { description: 'NOT_READY after a crash, until the process exits (OBS-37)', $ref: '#/components/responses/Error' }
   /me/profile:
+    parameters: [{ $ref: '#/components/parameters/RequestId' }]
     patch:
       summary: Update display name (SET-6)
       requestBody:
@@ -118,12 +165,16 @@ paths:
         '200': { $ref: '#/components/responses/UserOnly' }
         '400': { $ref: '#/components/responses/Error' }
         '401': { $ref: '#/components/responses/Unauthorized' }
+        '500': { $ref: '#/components/responses/Error' }
+        '503': { description: 'NOT_READY after a crash, until the process exits (OBS-37)', $ref: '#/components/responses/Error' }
   /accounts:
+    parameters: [{ $ref: '#/components/parameters/RequestId' }]
     get:
       summary: List my accounts (TXN-1)
       responses:
         '200':
           description: Accounts
+          headers: { X-Request-Id: { $ref: '#/components/headers/X-Request-Id' } }
           content:
             application/json:
               schema:
@@ -133,7 +184,10 @@ paths:
                 properties:
                   accounts: { type: array, items: { $ref: '#/components/schemas/Account' } }
         '401': { $ref: '#/components/responses/Unauthorized' }
+        '500': { $ref: '#/components/responses/Error' }
+        '503': { description: 'NOT_READY after a crash, until the process exits (OBS-37)', $ref: '#/components/responses/Error' }
   /accounts/{id}/deposit:
+    parameters: [{ $ref: '#/components/parameters/RequestId' }]
     post:
       summary: Deposit (TXN-2, TXN-4, TXN-5, TXN-7)
       parameters: [{ $ref: '#/components/parameters/AccountId' }, { $ref: '#/components/parameters/IdempotencyKey' }]
@@ -145,7 +199,10 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/Error' }
         '409': { $ref: '#/components/responses/Error' }
+        '500': { $ref: '#/components/responses/Error' }
+        '503': { description: 'NOT_READY after a crash, until the process exits (OBS-37)', $ref: '#/components/responses/Error' }
   /accounts/{id}/withdraw:
+    parameters: [{ $ref: '#/components/parameters/RequestId' }]
     post:
       summary: Withdraw (TXN-3..7)
       parameters: [{ $ref: '#/components/parameters/AccountId' }, { $ref: '#/components/parameters/IdempotencyKey' }]
@@ -158,13 +215,17 @@ paths:
         '404': { $ref: '#/components/responses/Error' }
         '409': { $ref: '#/components/responses/Error' }
         '422': { $ref: '#/components/responses/Error' }
+        '500': { $ref: '#/components/responses/Error' }
+        '503': { description: 'NOT_READY after a crash, until the process exits (OBS-37)', $ref: '#/components/responses/Error' }
   /accounts/{id}/transactions:
+    parameters: [{ $ref: '#/components/parameters/RequestId' }]
     get:
       summary: Newest 50 transactions (TXN-8)
       parameters: [{ $ref: '#/components/parameters/AccountId' }]
       responses:
         '200':
           description: Transactions
+          headers: { X-Request-Id: { $ref: '#/components/headers/X-Request-Id' } }
           content:
             application/json:
               schema:
@@ -175,10 +236,20 @@ paths:
                   transactions: { type: array, maxItems: 50, items: { $ref: '#/components/schemas/Transaction' } }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/Error' }
+        '500': { $ref: '#/components/responses/Error' }
+        '503': { description: 'NOT_READY after a crash, until the process exits (OBS-37)', $ref: '#/components/responses/Error' }
 components:
   securitySchemes:
     bearer: { type: http, scheme: bearer, bearerFormat: JWT }
+  headers:
+    X-Request-Id:
+      description: Request ID (OBS-1). Echoes a well-formed incoming X-Request-Id (1-64 chars of A-Z a-z 0-9 . _ -), else a new UUID.
+      schema: { type: string, pattern: '^[A-Za-z0-9._-]{1,64}$' }
+    Retry-After:
+      description: Whole seconds until the rate-limit window resets (OBS-30)
+      schema: { type: integer, minimum: 1 }
   parameters:
+    RequestId: { name: X-Request-Id, in: header, required: false, description: Optional client request ID (OBS-1), schema: { type: string } }
     AccountId: { name: id, in: path, required: true, schema: { type: string, format: uuid } }
     IdempotencyKey: { name: Idempotency-Key, in: header, required: false, schema: { type: string, minLength: 1, maxLength: 100 } }
   requestBodies:
@@ -193,8 +264,13 @@ components:
               amountCents: { type: integer, minimum: 1, maximum: 1000000 }
               description: { type: string, maxLength: 140 }
   responses:
+    Ready:
+      description: Ready for traffic (OBS-13)
+      headers: { X-Request-Id: { $ref: '#/components/headers/X-Request-Id' } }
+      content: { application/json: { schema: { type: object, required: [status], properties: { status: { type: string, const: ready } } } } }
     Session:
       description: Token and user
+      headers: { X-Request-Id: { $ref: '#/components/headers/X-Request-Id' } }
       content:
         application/json:
           schema:
@@ -206,6 +282,7 @@ components:
               user: { $ref: '#/components/schemas/User' }
     UserOnly:
       description: User
+      headers: { X-Request-Id: { $ref: '#/components/headers/X-Request-Id' } }
       content:
         application/json:
           schema: { type: object, additionalProperties: false, required: [user], properties: { user: { $ref: '#/components/schemas/User' } } }
@@ -215,6 +292,7 @@ components:
         Idempotent-Replayed:
           description: Present, with the value "true", when the response replays an earlier request with the same Idempotency-Key (TXN-7).
           schema: { type: string, enum: ['true'] }
+        X-Request-Id: { $ref: '#/components/headers/X-Request-Id' }
       content:
         application/json:
           schema:
@@ -224,8 +302,18 @@ components:
             properties:
               account: { $ref: '#/components/schemas/Account' }
               transaction: { $ref: '#/components/schemas/Transaction' }
+    RateLimited:
+      description: Too many requests from this IP (OBS-30)
+      headers:
+        Retry-After: { $ref: '#/components/headers/Retry-After' }
+        X-Request-Id: { $ref: '#/components/headers/X-Request-Id' }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/RateLimitedError' }
     Error:
       description: Error (NFR-4)
+      headers:
+        X-Request-Id: { $ref: '#/components/headers/X-Request-Id' }
       content:
         application/json:
           schema:
@@ -238,7 +326,7 @@ components:
                 additionalProperties: false
                 required: [code, message]
                 properties:
-                  code: { type: string, enum: [VALIDATION_ERROR, UNAUTHORIZED, INVALID_CREDENTIALS, NOT_FOUND, EMAIL_TAKEN, IDEMPOTENCY_CONFLICT, INSUFFICIENT_FUNDS, ACCOUNT_LOCKED, INTERNAL] }
+                  code: { type: string, enum: [VALIDATION_ERROR, UNAUTHORIZED, INVALID_CREDENTIALS, NOT_FOUND, EMAIL_TAKEN, IDEMPOTENCY_CONFLICT, INSUFFICIENT_FUNDS, ACCOUNT_LOCKED, RATE_LIMITED, NOT_READY, INTERNAL] }
                   message: { type: string }
                   details:
                     description: Present on VALIDATION_ERROR from request validation; one entry per problem.
@@ -252,6 +340,7 @@ components:
                         code: { type: string }
     Unauthorized:
       description: Missing, invalid or outdated token (AUTH-7, AUTH-8)
+      headers: { X-Request-Id: { $ref: '#/components/headers/X-Request-Id' } }
       content:
         application/json:
           schema: { $ref: '#/components/responses/Error/content/application~1json/schema' }
@@ -264,6 +353,18 @@ components:
       allOf:
         - pattern: '[A-Za-z]'
         - pattern: '[0-9]'
+    RateLimitedError:
+      type: object
+      additionalProperties: false
+      required: [error]
+      properties:
+        error:
+          type: object
+          additionalProperties: false
+          required: [code, message]
+          properties:
+            code: { type: string, const: RATE_LIMITED }
+            message: { type: string }
     User:
       type: object
       additionalProperties: false

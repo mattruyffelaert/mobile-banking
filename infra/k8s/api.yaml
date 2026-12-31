@@ -12,6 +12,7 @@ spec:
     metadata:
       labels: { app: mobilebank-api }
     spec:
+      terminationGracePeriodSeconds: 30 # OBS-15
       containers:
         - name: api
           image: ghcr.io/mattruyffelaert/mobilebank-api:latest
@@ -20,16 +21,25 @@ spec:
           env:
             - { name: PORT, value: "4000" }
             - { name: NODE_ENV, value: production }
+            # OBS-33: TRUST_PROXY stays unset (off) while there is no ingress. When an ingress
+            # or load balancer is added in front of the API, set it to "1" so the /auth rate
+            # limit sees client IPs. Never set it to "true".
             - name: DATABASE_URL
               valueFrom: { secretKeyRef: { name: mobilebank-secrets, key: DATABASE_URL } }
             - name: JWT_SECRET
               valueFrom: { secretKeyRef: { name: mobilebank-secrets, key: JWT_SECRET } }
+          # OBS-15: readiness checks the database; liveness never does, so a database
+          # outage takes pods out of traffic instead of restarting them (#7).
           readinessProbe:
-            httpGet: { path: /health, port: 4000 }
+            httpGet: { path: /readyz, port: 4000 }
             periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 2
           livenessProbe:
-            httpGet: { path: /health, port: 4000 }
-            periodSeconds: 15
+            httpGet: { path: /livez, port: 4000 }
+            periodSeconds: 10
+            timeoutSeconds: 2
+            failureThreshold: 3
           resources:
             requests: { cpu: 100m, memory: 128Mi }
             limits: { memory: 512Mi }

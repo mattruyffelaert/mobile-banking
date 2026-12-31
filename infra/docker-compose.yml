@@ -1,6 +1,8 @@
-# Local 3-tier stack with a persistent database volume.
+# Local 3-tier stack with a persistent database volume, plus Prometheus, Loki, Alloy
+# and Grafana for metrics, logs, the dashboard and alerts (specs/features/004-observability.md).
 #   node scripts/ensure-local-env.mjs      # once: writes a random JWT_SECRET to infra/.env
 #   docker compose -f infra/docker-compose.yml up --build
+#   Grafana: http://localhost:3000 (admin / ${GRAFANA_ADMIN_PASSWORD:-mobilebank_dev})
 # Data lives in the named volume `pgdata` and survives `down`/`up`.
 # Only `docker compose down -v` deletes it.
 name: mobilebank
@@ -33,15 +35,56 @@ services:
   api:
     build: { context: ../apps/api, target: runtime }
     restart: unless-stopped
+    # OBS-36: covers the 10 s drain plus the 15 s shutdown timeout (NODE_ENV=production).
+    stop_grace_period: 30s
     environment:
       DATABASE_URL: postgresql://bank:${POSTGRES_PASSWORD:-bank_dev_pw}@db:5432/mobilebank
       # No default: the image runs with NODE_ENV=production, which refuses a placeholder (AUTH-10).
       JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in infra/.env or the shell. node scripts/ensure-local-env.mjs writes a random one}
       PORT: "4000"
+      METRICS_PORT: "9464" # scraped by prometheus on the compose network, not published
+      LOG_LEVEL: ${LOG_LEVEL:-info}
     ports:
       - "4000:4000"
     depends_on:
       migrate: { condition: service_completed_successfully }
+
+  # Observability stack (OBS-29). Only Grafana is published: http://localhost:3000
+  # (admin / $GRAFANA_ADMIN_PASSWORD). Prometheus, Loki and the API's metrics port
+  # stay on the compose network.
+  prometheus:
+    image: prom/prometheus:v3.17.0
+    restart: unless-stopped
+    volumes:
+      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+
+  loki:
+    image: grafana/loki:3.7.11
+    restart: unless-stopped
+    command: -config.file=/etc/loki/local-config.yaml
+
+  # Dev only: reads container logs through the Docker socket (mounted read-only).
+  alloy:
+    image: grafana/alloy:v1.23.0
+    restart: unless-stopped
+    command: run --storage.path=/var/lib/alloy/data /etc/alloy/config.alloy
+    volumes:
+      - ./alloy/config.alloy:/etc/alloy/config.alloy:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    depends_on: [loki]
+
+  grafana:
+    image: grafana/grafana:13.4.1
+    restart: unless-stopped
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-mobilebank_dev}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+    ports:
+      - "3000:3000"
+    depends_on: [prometheus, loki]
 
 volumes:
   pgdata:

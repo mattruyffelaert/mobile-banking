@@ -33,8 +33,26 @@ On a phone with Expo Go, set `EXPO_PUBLIC_API_URL` in `apps/mobile/.env` to
 `http://<your-computer-LAN-IP>:4000`.
 
 Fresh machine or Factory Environment: `scripts/setup-env.sh`.
+
+Operations ([OBS spec](specs/features/004-observability.md)): the API logs JSON lines to
+stdout (`LOG_LEVEL`, default `info`), each with the request's `X-Request-Id`.
+`GET /livez` is liveness (never touches the database); `GET /readyz` is readiness
+(database reachable). `/health` is a deprecated alias of `/readyz`. Prometheus metrics
+are served on a separate port, `http://localhost:9464/metrics` (`METRICS_PORT`), never on
+the API port.
 With Docker: `node scripts/ensure-local-env.mjs` once (it writes a random `JWT_SECRET` to the
-gitignored `infra/.env`), then `docker compose -f infra/docker-compose.yml up --build`.
+gitignored `infra/.env`), then `docker compose -f infra/docker-compose.yml up --build` starts the API,
+Postgres, Prometheus, Loki, Alloy (ships the API's logs to Loki) and Grafana. Open
+Grafana at http://localhost:3000 (user `admin`, password `GRAFANA_ADMIN_PASSWORD`,
+default `mobilebank_dev`); the **MobileBank > MobileBank API** dashboard and the
+`ApiHighErrorRate`, `ApiHighLatency` and `ApiNotReady` alert rules are provisioned from
+`infra/grafana/`. Change them there, not in the UI. No notification channel is set up,
+so alerts show in Grafana only.
+`POST /auth/login` and `POST /auth/register` are rate limited per client IP (10 per
+minute and 5 per 15 minutes, `429 RATE_LIMITED` with `Retry-After`; `RATE_LIMIT_*`
+variables). Behind a proxy or ingress, set `TRUST_PROXY` to the hop count (for example
+`1`). On `SIGTERM` the API fails `/readyz`, drains for `SHUTDOWN_DRAIN_MS`, then finishes
+in-flight requests within `SHUTDOWN_TIMEOUT_MS`. See `apps/api/.env.example`.
 Kubernetes: see `infra/k8s/` (`kubectl apply -k infra/k8s`).
 
 ## Checks

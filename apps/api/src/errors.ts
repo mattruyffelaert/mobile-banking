@@ -1,5 +1,7 @@
 import type { ErrorRequestHandler } from 'express';
 import { ZodError } from 'zod';
+import { routeOf } from './http-context.js';
+import { logger } from './logger.js';
 
 export class AppError extends Error {
   constructor(
@@ -18,12 +20,16 @@ export const errors = {
   notFound: (what = 'Resource') => new AppError(404, 'NOT_FOUND', `${what} not found`),
   emailTaken: () => new AppError(409, 'EMAIL_TAKEN', 'That email is already registered'),
   insufficientFunds: () => new AppError(422, 'INSUFFICIENT_FUNDS', 'Insufficient funds'),
+  notReady: (reason: string) => new AppError(503, 'NOT_READY', reason),
+  rateLimited: (retryAfterSeconds: number) =>
+    new AppError(429, 'RATE_LIMITED', `Too many attempts. Try again in ${retryAfterSeconds} seconds.`),
   locked: (until: Date) =>
     new AppError(423, 'ACCOUNT_LOCKED', `Too many failed attempts. Try again after ${until.toISOString()}`),
 };
 
 // NFR-4: every error has the shape { error: { code, message, details? } }
-export const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
+export const errorHandler: ErrorRequestHandler = (err, req, res, _next) => {
+  res.locals.errorCode = err instanceof AppError ? err.code : err instanceof ZodError ? 'VALIDATION_ERROR' : undefined;
   if (err instanceof AppError) {
     res.status(err.status).json({ error: { code: err.code, message: err.message } });
     return;
@@ -42,6 +48,7 @@ export const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
     res.status(400).json({ error: { code: 'VALIDATION_ERROR', message: 'Malformed JSON' } });
     return;
   }
-  console.error('Unhandled error', err?.message);
+  // OBS-8: one structured line with the stack, so a 500 can be traced to code (#10).
+  (res.locals.log ?? logger).error({ method: req.method, route: routeOf(res), status: 500, err }, 'unhandled error');
   res.status(500).json({ error: { code: 'INTERNAL', message: 'Something went wrong' } });
 };

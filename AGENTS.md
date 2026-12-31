@@ -27,7 +27,8 @@ Workflow for any change:
 - `apps/api` — application tier (Node, Express, TypeScript, Zod, Prisma)
 - `apps/api/prisma` — data tier schema + versioned migrations (PostgreSQL)
 - `specs/` — product + feature specs, OpenAPI contract
-- `infra/` — docker-compose, Kubernetes manifests
+- `infra/` — docker-compose, Kubernetes manifests, Grafana dashboard and alert rules
+  (`infra/grafana/`, provisioned as code; edit the files, not the Grafana UI)
 - `scripts/` — dev and Factory Environment setup scripts
 - `.factory/` — custom droids, skills, hooks for this project
 
@@ -53,6 +54,8 @@ Workflow for any change:
 - Balance changes happen only inside a DB transaction that also writes a `Transaction` row.
 - Withdrawals use a conditional update (`balance >= amount`), never read-then-write.
 - Never log passwords, tokens, or full request bodies on auth routes.
+- Log through `apps/api/src/logger.ts` (JSON, request ID attached), never `console.*`.
+  Errors go in the `err` field so they are reduced to type, message, stack and code.
 - Passwords are hashed with bcrypt (cost >= 10). JWT secret comes from `JWT_SECRET`:
   at least 32 random bytes, never committed. Production refuses placeholders and short secrets (AUTH-10).
 - Every schema change is a new Prisma migration. Never edit an applied migration.
