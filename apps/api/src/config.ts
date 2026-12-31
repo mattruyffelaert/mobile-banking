@@ -80,6 +80,20 @@ export function rateLimitConfig(env: Env = process.env) {
   };
 }
 
+/** RL-4: limits for the authenticated routers, per client IP. */
+export function apiRateLimitConfig(env: Env = process.env) {
+  return {
+    accounts: {
+      limit: intFromEnv(env, 'RATE_LIMIT_ACCOUNTS_MAX', 120, 1, 1_000_000),
+      windowMs: intFromEnv(env, 'RATE_LIMIT_ACCOUNTS_WINDOW_MS', 60_000, 1_000, DAY_MS),
+    },
+    me: {
+      limit: intFromEnv(env, 'RATE_LIMIT_ME_MAX', 60, 1, 1_000_000),
+      windowMs: intFromEnv(env, 'RATE_LIMIT_ME_WINDOW_MS', 60_000, 1_000, DAY_MS),
+    },
+  };
+}
+
 export type TrustProxy = false | number | string[];
 
 /** More hops than this would trust client-written X-Forwarded-For entries, like `true`. */
@@ -126,6 +140,7 @@ export const config = {
   corsOrigin: process.env.CORS_ORIGIN ?? '*',
   readinessTimeoutMs: 2_000, // OBS-13
   rateLimit: rateLimitConfig(),
+  apiRateLimit: apiRateLimitConfig(),
   trustProxy: parseTrustProxy(process.env.TRUST_PROXY),
   shutdown: shutdownConfig(),
 };

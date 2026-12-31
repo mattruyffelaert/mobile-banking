@@ -3,13 +3,13 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import request from 'supertest';
 import { createApp, type AppOptions } from '../src/app.js';
-import { parseTrustProxy, rateLimitConfig } from '../src/config.js';
+import { apiRateLimitConfig, parseTrustProxy, rateLimitConfig } from '../src/config.js';
 import { prisma } from '../src/db.js';
 import { createLogger } from '../src/logger.js';
 import { registry } from '../src/metrics.js';
 import { clientKey, FixedWindowLimiter, MAX_KEYS } from '../src/rate-limit.js';
 import { withContractCheck } from './contract.js';
-import { api as sharedApi, registerUser } from './helpers.js';
+import { api as sharedApi, auth, registerUser } from './helpers.js';
 
 type Line = Record<string, any>;
 const settle = () => new Promise((r) => setTimeout(r, 20));
@@ -258,5 +258,208 @@ describe('/auth rate limit (specs/features/004-observability.md)', () => {
     const yaml = readFileSync(join(__dirname, '../../../infra/k8s/api.yaml'), 'utf8');
     expect(yaml).not.toMatch(/name:\s*TRUST_PROXY/);
     expect(yaml).toMatch(/#.*TRUST_PROXY[\s\S]*set it to "1"/);
+  });
+});
+
+describe('/accounts rate limit (specs/features/005-api-rate-limit.md)', () => {
+  const accounts = (t: ReturnType<typeof limitedApp>, token = 'not-a-token') => t.api().get('/accounts').set(auth(token));
+
+  it('RL-1: the 121st /accounts request from one IP within 60 s gets 429 RATE_LIMITED with Retry-After', async () => {
+    const t = limitedApp();
+    const id = '00000000-0000-4000-8000-000000000000';
+    // Every /accounts route and every outcome share one budget.
+    for (let i = 0; i < 40; i++) expect((await accounts(t)).status).toBe(401);
+    for (let i = 0; i < 40; i++) expect((await t.api().post(`/accounts/${id}/deposit`).send({ amountCents: 1 })).status).toBe(401);
+    for (let i = 0; i < 40; i++) expect((await t.api().get(`/accounts/${id}/transactions`)).status).toBe(401);
+    const res = await t.api().post(`/accounts/${id}/withdraw`).send({ amountCents: 1 });
+    expect(res.status).toBe(429);
+    expect(res.headers['retry-after']).toBe('60');
+    expect(res.body).toEqual({ error: { code: 'RATE_LIMITED', message: 'Too many requests. Try again in 60 seconds.' } });
+    expect(res.headers['x-request-id']).toBeTruthy();
+  });
+
+  it('RL-1: Retry-After counts down, the window resets after 60 s, and other IPs have their own budget', async () => {
+    const t = limitedApp({ trustProxy: 1 });
+    for (let i = 0; i < 120; i++) await accounts(t).set('X-Forwarded-For', '203.0.113.7');
+    t.advance(45_000);
+    expect((await accounts(t).set('X-Forwarded-For', '203.0.113.7')).headers['retry-after']).toBe('15');
+    expect((await accounts(t).set('X-Forwarded-For', '203.0.113.8')).status).toBe(401);
+    t.advance(15_000);
+    expect((await accounts(t).set('X-Forwarded-For', '203.0.113.7')).status).toBe(401);
+  });
+
+  it('RL-1: concurrent requests from one IP never exceed the limit', async () => {
+    const t = limitedApp();
+    const statuses = (await Promise.all(Array.from({ length: 130 }, () => accounts(t)))).map((r) => r.status);
+    expect(statuses.filter((s) => s === 401)).toHaveLength(120);
+    expect(statuses.filter((s) => s === 429)).toHaveLength(10);
+  });
+
+  it('RL-1: the /accounts budget is separate from the /auth limits', async () => {
+    const t = limitedApp({ rateLimit: { accounts: { limit: 2 } } });
+    for (let i = 0; i < 3; i++) await accounts(t);
+    expect((await accounts(t)).status).toBe(429);
+    expect((await login(t)).status).toBe(401);
+    expect((await register(t, 0)).status).toBe(201);
+  });
+
+  it('RL-3: a limited request is answered before authentication, reads no data and moves no money', async () => {
+    const u = await registerUser();
+    const t = limitedApp({ rateLimit: { accounts: { limit: 2 } } });
+    const deposit = () => t.api().post(`/accounts/${u.accountId}/deposit`).set(auth(u.token)).send({ amountCents: 500 });
+    expect((await deposit()).status).toBe(201);
+    expect((await deposit()).status).toBe(201);
+    const findUnique = vi.spyOn(prisma.user, 'findUnique');
+    const transaction = vi.spyOn(prisma, '$transaction');
+    expect((await deposit()).status).toBe(429);
+    expect((await accounts(t, u.token)).status).toBe(429);
+    expect((await accounts(t)).status).toBe(429); // an invalid token is not even checked
+    expect(findUnique).not.toHaveBeenCalled();
+    expect(transaction).not.toHaveBeenCalled();
+    vi.restoreAllMocks();
+    const account = await prisma.account.findUniqueOrThrow({ where: { id: u.accountId } });
+    expect(account.balanceCents).toBe(1_000);
+  });
+
+  it('RL-3: a 429 logs `rate limited` at warn under /accounts without the IP, and nothing goes to the console', async () => {
+    const t = limitedApp({ rateLimit: { accounts: { limit: 1 } } });
+    const consoleCalls = [vi.spyOn(console, 'error'), vi.spyOn(console, 'warn'), vi.spyOn(console, 'log')];
+    await accounts(t);
+    const res = await accounts(t);
+    await settle();
+    const events = t.lines().filter((l) => l.msg === 'rate limited');
+    expect(events).toHaveLength(1);
+    expect(events[0]).toMatchObject({ level: 'warn', route: '/accounts', reqId: res.headers['x-request-id'] });
+    expect(JSON.stringify(events[0])).not.toMatch(/127\.0\.0\.1|::1/);
+    const done = t.lines().filter((l) => l.msg === 'request completed');
+    expect([done.at(-1)!.route, done.at(-1)!.status]).toEqual(['/accounts', 429]);
+    for (const spy of consoleCalls) expect(spy).not.toHaveBeenCalled();
+  });
+
+  it('RL-3: bank_rate_limited_total counts /accounts rejections', async () => {
+    const t = limitedApp({ rateLimit: { accounts: { limit: 2 } } });
+    const before = await counter('bank_rate_limited_total', { route: '/accounts' });
+    for (let i = 0; i < 5; i++) await accounts(t);
+    await settle();
+    expect((await counter('bank_rate_limited_total', { route: '/accounts' })) - before).toBe(3);
+  });
+
+  it('RL-4: defaults are 120 per 60 s for /accounts and 60 per 60 s for /me, overridable by environment variable, and bad values fail startup', () => {
+    expect(apiRateLimitConfig({})).toEqual({ accounts: { limit: 120, windowMs: 60_000 }, me: { limit: 60, windowMs: 60_000 } });
+    expect(apiRateLimitConfig({ RATE_LIMIT_ACCOUNTS_MAX: '30', RATE_LIMIT_ACCOUNTS_WINDOW_MS: '10000' }).accounts).toEqual({
+      limit: 30,
+      windowMs: 10_000,
+    });
+    for (const bad of ['ten', '1.5', '-1', '0', '1000001']) {
+      expect(() => apiRateLimitConfig({ RATE_LIMIT_ACCOUNTS_MAX: bad }), bad).toThrow(/RATE_LIMIT_ACCOUNTS_MAX/);
+    }
+    for (const bad of ['999', String(24 * 3_600_000 + 1), 'soon']) {
+      expect(() => apiRateLimitConfig({ RATE_LIMIT_ACCOUNTS_WINDOW_MS: bad }), bad).toThrow(/RATE_LIMIT_ACCOUNTS_WINDOW_MS/);
+    }
+  });
+
+  it('RL-4: createApp() options set the limit and window, and each app instance has its own state', async () => {
+    const a = limitedApp({ rateLimit: { accounts: { limit: 2, windowMs: 10_000 } } });
+    const b = limitedApp({ rateLimit: { accounts: { limit: 2, windowMs: 10_000 } } });
+    await accounts(a);
+    await accounts(a);
+    const third = await accounts(a);
+    expect(third.status).toBe(429);
+    expect(third.headers['retry-after']).toBe('10');
+    expect((await accounts(b)).status).toBe(401);
+  });
+
+  it('RL-4: the shared test app lifts the /accounts limit so other suites are unaffected', async () => {
+    for (let i = 0; i < 130; i++) expect((await sharedApi().get('/accounts')).status).toBe(401);
+  });
+
+  it('RL-5: allowed and limited responses carry no RateLimit-* or X-RateLimit-* headers', async () => {
+    const u = await registerUser();
+    const t = limitedApp({ rateLimit: { accounts: { limit: 1 } } });
+    const ok = await accounts(t, u.token);
+    const limited = await accounts(t, u.token);
+    expect([ok.status, limited.status]).toEqual([200, 429]);
+    for (const res of [ok, limited]) expect(Object.keys(res.headers).filter((h) => /ratelimit/i.test(h))).toEqual([]);
+  });
+});
+
+describe('/me rate limit (specs/features/005-api-rate-limit.md)', () => {
+  const me = (t: ReturnType<typeof limitedApp>, token = 'not-a-token') => t.api().get('/me').set(auth(token));
+
+  it('RL-2: the 61st /me request from one IP within 60 s gets 429 RATE_LIMITED with Retry-After', async () => {
+    const t = limitedApp();
+    for (let i = 0; i < 20; i++) expect((await me(t)).status).toBe(401);
+    for (let i = 0; i < 20; i++) expect((await t.api().patch('/me/profile').send({ displayName: 'x' })).status).toBe(401);
+    for (let i = 0; i < 20; i++) expect((await t.api().patch('/me/password').send({ currentPassword: 'x', newPassword: 'Passw0rd!2' })).status).toBe(401);
+    const res = await t.api().patch('/me/email').send({ newEmail: 'a@test.dev', currentPassword: 'x' });
+    expect(res.status).toBe(429);
+    expect(res.headers['retry-after']).toBe('60');
+    expect(res.body).toEqual({ error: { code: 'RATE_LIMITED', message: 'Too many requests. Try again in 60 seconds.' } });
+    t.advance(60_000);
+    expect((await me(t)).status).toBe(401);
+  });
+
+  it('RL-2: the /me budget is separate from /accounts and /auth', async () => {
+    const t = limitedApp({ rateLimit: { me: { limit: 2 } } });
+    for (let i = 0; i < 2; i++) await me(t);
+    expect((await me(t)).status).toBe(429);
+    expect((await t.api().get('/accounts')).status).toBe(401);
+    expect((await login(t)).status).toBe(401);
+  });
+
+  it('RL-2: concurrent requests from one IP never exceed the limit', async () => {
+    const t = limitedApp();
+    const statuses = (await Promise.all(Array.from({ length: 70 }, () => me(t)))).map((r) => r.status);
+    expect(statuses.filter((s) => s === 401)).toHaveLength(60);
+    expect(statuses.filter((s) => s === 429)).toHaveLength(10);
+  });
+
+  it('RL-3: a limited /me request reads no data, runs no password check and changes nothing', async () => {
+    const u = await registerUser();
+    const t = limitedApp({ rateLimit: { me: { limit: 1 } } });
+    expect((await me(t, u.token)).status).toBe(200);
+    const findUnique = vi.spyOn(prisma.user, 'findUnique');
+    const update = vi.spyOn(prisma.user, 'update');
+    const res = await t.api().patch('/me/password').set(auth(u.token)).send({ currentPassword: 'Wrong1234', newPassword: 'Passw0rd!2' });
+    expect(res.status).toBe(429);
+    expect((await t.api().patch('/me/profile').set(auth(u.token)).send({ displayName: 'Limited' })).status).toBe(429);
+    expect(findUnique).not.toHaveBeenCalled();
+    expect(update).not.toHaveBeenCalled();
+    vi.restoreAllMocks();
+    const row = await prisma.user.findUniqueOrThrow({ where: { id: u.user.id } });
+    expect(row.failedLogins).toBe(0);
+    expect(row.displayName).not.toBe('Limited');
+  });
+
+  it('RL-3: a /me 429 logs `rate limited` under /me and bank_rate_limited_total counts it', async () => {
+    const t = limitedApp({ rateLimit: { me: { limit: 1 } } });
+    const before = await counter('bank_rate_limited_total', { route: '/me' });
+    await me(t);
+    const res = await me(t);
+    await settle();
+    const events = t.lines().filter((l) => l.msg === 'rate limited');
+    expect(events).toHaveLength(1);
+    expect(events[0]).toMatchObject({ level: 'warn', route: '/me', reqId: res.headers['x-request-id'] });
+    expect((await counter('bank_rate_limited_total', { route: '/me' })) - before).toBe(1);
+  });
+
+  it('RL-4: createApp() options and RATE_LIMIT_ME_* set the /me limit, and the shared test app lifts it', async () => {
+    expect(apiRateLimitConfig({ RATE_LIMIT_ME_MAX: '5', RATE_LIMIT_ME_WINDOW_MS: '2000' }).me).toEqual({ limit: 5, windowMs: 2_000 });
+    for (const bad of ['0', 'x', '1000001']) expect(() => apiRateLimitConfig({ RATE_LIMIT_ME_MAX: bad }), bad).toThrow(/RATE_LIMIT_ME_MAX/);
+    expect(() => apiRateLimitConfig({ RATE_LIMIT_ME_WINDOW_MS: '999' })).toThrow(/RATE_LIMIT_ME_WINDOW_MS/);
+    const a = limitedApp({ rateLimit: { me: { limit: 1, windowMs: 5_000 } } });
+    await me(a);
+    expect((await me(a)).headers['retry-after']).toBe('5');
+    expect((await me(limitedApp({ rateLimit: { me: { limit: 1 } } }))).status).toBe(401);
+    for (let i = 0; i < 70; i++) expect((await sharedApi().get('/me')).status).toBe(401);
+  });
+
+  it('RL-5: /me responses carry no RateLimit-* or X-RateLimit-* headers', async () => {
+    const u = await registerUser();
+    const t = limitedApp({ rateLimit: { me: { limit: 1 } } });
+    const ok = await me(t, u.token);
+    const limited = await me(t, u.token);
+    expect([ok.status, limited.status]).toEqual([200, 429]);
+    for (const res of [ok, limited]) expect(Object.keys(res.headers).filter((h) => /ratelimit/i.test(h))).toEqual([]);
   });
 });

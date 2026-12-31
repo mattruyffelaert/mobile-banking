@@ -58,7 +58,7 @@ const lockouts = new client.Counter({
 });
 const rateLimited = new client.Counter({
   name: 'bank_rate_limited_total',
-  help: 'Requests rejected by the /auth rate limiter, by route (OBS-31)',
+  help: 'Requests rejected by the rate limiters, by route (OBS-31, RL-3)',
   labelNames: ['route'] as const,
   registers,
 });
@@ -75,11 +75,11 @@ new client.Gauge({
 withdrawalsRejected.labels('insufficient_funds').inc(0);
 for (const type of ['deposit', 'withdrawal']) idempotentReplays.labels(type).inc(0);
 for (const result of ['success', 'invalid_credentials', 'locked']) logins.labels(result).inc(0);
-for (const route of ['/auth/login', '/auth/register']) rateLimited.labels(route).inc(0);
+for (const route of ['/auth/login', '/auth/register', '/accounts', '/me']) rateLimited.labels(route).inc(0);
 
 dataEvents.on('accountLocked', () => lockouts.inc());
 
-/** OBS-17 to OBS-22, OBS-31: everything is derived from the finished response, so routes stay unchanged. */
+/** OBS-17 to OBS-22, OBS-31, RL-3: everything is derived from the finished response, so routes stay unchanged. */
 export function recordRequest(r: CompletedRequest) {
   if (UNINSTRUMENTED.has(r.route)) return;
   const labels = { method: METHODS.has(r.method) ? r.method : 'OTHER', route: r.route, status_code: String(r.status) };
