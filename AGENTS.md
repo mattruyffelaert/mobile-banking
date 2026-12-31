@@ -24,7 +24,8 @@ Workflow for any change:
 - `apps/api` — application tier (Node, Express, TypeScript, Zod, Prisma)
 - `apps/api/prisma` — data tier schema + versioned migrations (PostgreSQL)
 - `specs/` — product + feature specs, OpenAPI contract
-- `infra/` — docker-compose, Kubernetes manifests
+- `infra/` — docker-compose, Kubernetes manifests, Grafana dashboard and alert rules
+  (`infra/grafana/`, provisioned as code; edit the files, not the Grafana UI)
 - `scripts/` — dev and Factory Environment setup scripts
 - `.factory/` — custom droids, skills, hooks for this project
 

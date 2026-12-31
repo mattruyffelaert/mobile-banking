@@ -11,6 +11,7 @@ function required(name: string, devDefault: string): string {
 
 export const config = {
   port: Number(process.env.PORT ?? 4000),
+  metricsPort: Number(process.env.METRICS_PORT ?? 9464), // OBS-16
   jwtSecret: required('JWT_SECRET', 'dev-only-change-me-in-production-0123456789'),
   jwtTtlSeconds: 60 * 60, // AUTH-4
   bcryptRounds: Math.max(10, Number(process.env.BCRYPT_ROUNDS ?? 10)),

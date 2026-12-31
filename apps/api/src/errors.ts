@@ -27,6 +27,7 @@ export const errors = {
 
 // NFR-4: every error has the shape { error: { code, message, details? } }
 export const errorHandler: ErrorRequestHandler = (err, req, res, _next) => {
+  res.locals.errorCode = err instanceof AppError ? err.code : err instanceof ZodError ? 'VALIDATION_ERROR' : undefined;
   if (err instanceof AppError) {
     res.status(err.status).json({ error: { code: err.code, message: err.message } });
     return;
