@@ -147,7 +147,7 @@ describe('Shutdown (specs/features/004-observability.md)', () => {
     const app = withContractCheck(createApp(testAppOptions));
     const res = await request(app).get('/accounts').set('Origin', 'http://localhost:8081');
     expect(res.status).toBe(503);
-    expect(res.headers['access-control-allow-origin']).toBe('*');
+    expect(res.headers['access-control-allow-origin']).toBe('http://localhost:8081'); // AUTH-11
     expect(res.body.error.code).toBe('NOT_READY');
   });
 

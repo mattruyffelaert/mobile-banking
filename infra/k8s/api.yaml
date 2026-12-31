@@ -24,6 +24,9 @@ spec:
             # OBS-33: TRUST_PROXY stays unset (off) while there is no ingress. When an ingress
             # or load balancer is added in front of the API, set it to "1" so the /auth rate
             # limit sees client IPs. Never set it to "true".
+            # AUTH-11: CORS_ORIGIN stays unset (no CORS headers) while no web app is deployed.
+            # The native app sends no Origin, so it needs none. When a web build is hosted, set
+            # it to that origin, for example "https://app.example.com". Never "*".
             - name: DATABASE_URL
               valueFrom: { secretKeyRef: { name: mobilebank-secrets, key: DATABASE_URL } }
             - name: JWT_SECRET

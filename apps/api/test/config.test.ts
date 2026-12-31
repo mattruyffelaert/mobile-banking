@@ -71,6 +71,18 @@ describe('JWT secret (specs/features/001-authentication.md)', () => {
     expect(output).not.toMatch(/Warning|Refusing/);
   });
 
+  it('AUTH-11: production refuses to start with CORS_ORIGIN=*', async () => {
+    const { code, output } = await startServer({ NODE_ENV: 'production', JWT_SECRET: randomSecret(), CORS_ORIGIN: '*' });
+    expect(code).not.toBe(0);
+    expect(output).toMatch(/CORS_ORIGIN .*\* is refused/);
+    expect(output).not.toMatch(/listening/);
+  });
+
+  it('AUTH-11: the Docker dev stack allows its web app origin', () => {
+    expect(repoFile('infra/docker-compose.dev.yml')).toMatch(/CORS_ORIGIN: \$\{CORS_ORIGIN:-http:\/\/localhost:\$\{WEB_PORT:-8081\}\}/);
+    expect(repoFile('infra/k8s/api.yaml')).not.toMatch(/name: CORS_ORIGIN/);
+  });
+
   it('AUTH-10: outside production a placeholder only warns, without printing it', async () => {
     const secret = 'replace-with-32+-random-characters';
     const { output } = await startServer({ NODE_ENV: 'development', JWT_SECRET: secret });
