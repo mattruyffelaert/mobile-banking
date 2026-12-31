@@ -56,6 +56,13 @@ describe('Move Money amount validation', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
+  it('TXN-4: tells the user $100,000 is over the limit', async () => {
+    await renderMove();
+    await submit('100000');
+    expect(screen.getByText('Maximum per transaction is $10,000.00')).toBeOnTheScreen();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
   it('TXN-4: blocks a zero amount without calling the API', async () => {
     await renderMove();
     await submit('0');
