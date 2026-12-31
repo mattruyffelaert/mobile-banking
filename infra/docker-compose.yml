@@ -1,4 +1,5 @@
 # Local 3-tier stack with a persistent database volume.
+#   node scripts/ensure-local-env.mjs      # once: writes a random JWT_SECRET to infra/.env
 #   docker compose -f infra/docker-compose.yml up --build
 # Data lives in the named volume `pgdata` and survives `down`/`up`.
 # Only `docker compose down -v` deletes it.
@@ -34,7 +35,8 @@ services:
     restart: unless-stopped
     environment:
       DATABASE_URL: postgresql://bank:${POSTGRES_PASSWORD:-bank_dev_pw}@db:5432/mobilebank
-      JWT_SECRET: ${JWT_SECRET:-dev-only-change-me-in-production-0123456789}
+      # No default: the image runs with NODE_ENV=production, which refuses a placeholder (AUTH-10).
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in infra/.env or the shell. node scripts/ensure-local-env.mjs writes a random one}
       PORT: "4000"
     ports:
       - "4000:4000"

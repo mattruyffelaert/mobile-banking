@@ -53,7 +53,8 @@ Workflow for any change:
 - Balance changes happen only inside a DB transaction that also writes a `Transaction` row.
 - Withdrawals use a conditional update (`balance >= amount`), never read-then-write.
 - Never log passwords, tokens, or full request bodies on auth routes.
-- Passwords are hashed with bcrypt (cost >= 10). JWT secret comes from `JWT_SECRET`.
+- Passwords are hashed with bcrypt (cost >= 10). JWT secret comes from `JWT_SECRET`:
+  at least 32 random bytes, never committed. Production refuses placeholders and short secrets (AUTH-10).
 - Every schema change is a new Prisma migration. Never edit an applied migration.
 - Migrations are expand, then contract: during a rollout old API pods run against the new
   schema, so a release only adds (tables, nullable columns, indexes). Drops, renames, type

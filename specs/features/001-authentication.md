@@ -17,12 +17,20 @@ Customers need a secure way to create an account and sign in from their phone.
 - **AUTH-1** `POST /auth/register` creates a user and one checking account with balance 0.
 - **AUTH-2** Email is unique, case-insensitive, and stored lowercase. Duplicate returns `409 EMAIL_TAKEN`.
 - **AUTH-3** Password is 8–128 characters with at least one letter and one digit. Otherwise `400 VALIDATION_ERROR`.
-- **AUTH-4** `POST /auth/login` returns `{ token, user }` on valid credentials. The token is a JWT valid for 60 minutes.
+- **AUTH-4** `POST /auth/login` returns `{ token, user }` on valid credentials. The token is a JWT signed
+  with HS256 that carries `iat` and `exp`, valid for 60 minutes.
 - **AUTH-5** Invalid credentials return `401 INVALID_CREDENTIALS` without revealing whether the email exists.
 - **AUTH-6** After 5 consecutive failed logins, the account is locked for 15 minutes (`423 ACCOUNT_LOCKED`). A successful login resets the counter.
 - **AUTH-7** Protected routes require `Authorization: Bearer <token>`; missing or invalid tokens return `401 UNAUTHORIZED`.
+  A token is invalid when its signature does not check out, it is not HS256, it has expired, it has
+  no `exp` or `iat`, or its `exp` is more than 60 minutes after its `iat`.
 - **AUTH-8** Tokens issued before the user's last password change are rejected.
 - **AUTH-9** `GET /me` returns the current user's profile (never the password hash).
+- **AUTH-10** With `NODE_ENV=production`, the API refuses to start unless `JWT_SECRET` is set, is at
+  least 32 bytes long, and is not a placeholder value published in this repository. The error
+  says what is wrong and how to generate a secret, and never prints the secret. Outside production
+  the API starts with a warning instead, so tests and local development keep working; the setup
+  scripts give each checkout a random local secret.
 
 ## API changes
 `POST /auth/register`, `POST /auth/login`, `GET /me`.
@@ -34,6 +42,23 @@ AUTH-8 is enforced with `tokenVersion`: it is embedded in each JWT and bumped on
 ## UI changes
 Login screen and Register screen, with inline errors and a loading state. Token is kept
 in secure storage (SecureStore on device, memory on web).
+
+## Limits and abuse cases
+- **Input limits:** bodies up to 10 KB; email up to 254 characters; password 8–128 characters
+  (bcrypt reads only the first 72 bytes: issue #4); display name 1–50 characters.
+- **Concurrency:** the failed-login counter (AUTH-6) must hold when attempts arrive at once
+  (issue #2). Email uniqueness (AUTH-2) is a unique index, so concurrent registrations get one
+  `201` and the rest `409 EMAIL_TAKEN`.
+- **Retries and idempotency:** retrying a registration that went through returns
+  `409 EMAIL_TAKEN`. A retried failed login counts as another failure toward the lockout.
+- **Sessions and expiry:** tokens last 60 minutes and are not refreshed; the app signs in again.
+  A password change ends every older token (AUTH-8). Only the server's `JWT_SECRET` can mint
+  tokens, so it must be secret and random (AUTH-10); changing it signs every user out. Whether
+  a lock ends existing sessions is an open question below.
+- **Information leaks:** AUTH-5 hides whether an email exists; `423 ACCOUNT_LOCKED` reveals it
+  (open question below). Startup errors about `JWT_SECRET` never print the value.
+- **Client storage:** the token is kept in SecureStore on device and in memory on web
+  (the web app uses localStorage today: issue #6).
 
 ## Out of scope
 Password reset by email, 2FA, social login.

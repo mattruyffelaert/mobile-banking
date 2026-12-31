@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Prepares a fresh checkout or git worktree so scripts/check-all.sh can run:
-# installs (or links) node_modules for both apps, creates apps/api/.env, generates the
-# Prisma client, and starts Postgres.
+# installs (or links) node_modules for both apps, creates apps/api/.env and infra/.env with a
+# random JWT_SECRET, generates the Prisma client, and starts Postgres.
 #   scripts/setup-worktree.sh                          # npm ci in each app
 #   scripts/setup-worktree.sh --link-from ../mobile-banking
 # --link-from symlinks node_modules from another checkout when its lockfile (and, for the
@@ -34,6 +34,6 @@ for app in api mobile; do
   fi
 done
 
-[ -f "$root/apps/api/.env" ] || { cp "$root/apps/api/.env.example" "$root/apps/api/.env"; echo "apps/api: created .env from .env.example"; }
+node "$root/scripts/ensure-local-env.mjs"
 "$root/.factory/hooks/ensure-db.sh"
 echo "Ready. Run scripts/check-all.sh"

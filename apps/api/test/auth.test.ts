@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import jwt from 'jsonwebtoken';
 import { api, auth, registerUser } from './helpers.js';
 import { prisma } from '../src/db.js';
+import { config } from '../src/config.js';
 
 describe('Authentication (specs/features/001-authentication.md)', () => {
   it('AUTH-1: register creates a user and one checking account with balance 0', async () => {
@@ -96,6 +97,34 @@ describe('Authentication (specs/features/001-authentication.md)', () => {
     expect(res.body.error.code).toBe('UNAUTHORIZED');
   });
 
+  // Each case also signs a well-formed token for the same user, so only the named defect causes the 401.
+  const now = () => Math.floor(Date.now() / 1000);
+  it.each([
+    ['a token without exp', (sub: string) => jwt.sign({ sub, ver: 0 }, config.jwtSecret)],
+    ['a token without iat or exp', (sub: string) => jwt.sign({ sub, ver: 0 }, config.jwtSecret, { noTimestamp: true })],
+    ['a token without iat', (sub: string) => jwt.sign({ sub, ver: 0, exp: now() + 600 }, config.jwtSecret, { noTimestamp: true })],
+    ['a token valid for more than 60 minutes', (sub: string) => jwt.sign({ sub, ver: 0 }, config.jwtSecret, { expiresIn: '7d' })],
+    ['an expired token', (sub: string) => jwt.sign({ sub, ver: 0, iat: now() - 7200, exp: now() - 3600 }, config.jwtSecret)],
+    ['an HS512 token signed with the real secret', (sub: string) => jwt.sign({ sub, ver: 0 }, config.jwtSecret, { algorithm: 'HS512', expiresIn: 600 })],
+  ])('AUTH-7: protected route rejects %s', async (_label, makeToken) => {
+    const u = await registerUser();
+    const good = jwt.sign({ sub: u.user.id, ver: 0 }, config.jwtSecret, { expiresIn: config.jwtTtlSeconds });
+    expect((await api().get('/me').set(auth(good))).status).toBe(200);
+
+    const res = await api().get('/me').set(auth(makeToken(u.user.id)));
+    expect(res.status).toBe(401);
+    expect(res.body.error.code).toBe('UNAUTHORIZED');
+  });
+
+  it('AUTH-4: login issues an HS256 token with iat and exp 60 minutes apart', async () => {
+    const u = await registerUser();
+    const res = await api().post('/auth/login').send({ email: u.email, password: u.password });
+    const decoded = jwt.decode(res.body.token, { complete: true })!;
+    const payload = decoded.payload as jwt.JwtPayload;
+    expect(decoded.header.alg).toBe('HS256');
+    expect(payload.iat).toBeTypeOf('number');
+    expect(payload.exp! - payload.iat!).toBe(60 * 60);
+  });
   it('AUTH-8: tokens issued before a password change are rejected', async () => {
     const u = await registerUser();
     const change = await api()

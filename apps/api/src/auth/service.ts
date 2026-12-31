@@ -17,14 +17,18 @@ export const hashPassword = (pw: string) => bcrypt.hash(pw, config.bcryptRounds)
 
 export function signToken(user: Pick<User, 'id' | 'tokenVersion'>): string {
   const payload: TokenPayload = { sub: user.id, ver: user.tokenVersion };
-  return jwt.sign(payload, config.jwtSecret, { expiresIn: config.jwtTtlSeconds });
+  return jwt.sign(payload, config.jwtSecret, { algorithm: 'HS256', expiresIn: config.jwtTtlSeconds });
 }
 
 export function verifyToken(token: string): TokenPayload | null {
   try {
-    const decoded = jwt.verify(token, config.jwtSecret) as Partial<TokenPayload>;
-    if (typeof decoded.sub !== 'string' || typeof decoded.ver !== 'number') return null;
-    return { sub: decoded.sub, ver: decoded.ver };
+    const decoded = jwt.verify(token, config.jwtSecret, { algorithms: ['HS256'] });
+    if (typeof decoded === 'string') return null;
+    const { sub, ver, iat, exp } = decoded as jwt.JwtPayload & Partial<TokenPayload>;
+    // jsonwebtoken accepts a token with no exp, or with any lifetime its signer chose (AUTH-7).
+    if (typeof iat !== 'number' || typeof exp !== 'number' || exp - iat > config.jwtTtlSeconds) return null;
+    if (typeof sub !== 'string' || typeof ver !== 'number') return null;
+    return { sub, ver };
   } catch {
     return null;
   }
