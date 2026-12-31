@@ -103,6 +103,7 @@ paths:
       responses:
         '200': { $ref: '#/components/responses/UserOnly' }
         '401': { $ref: '#/components/responses/Unauthorized' }
+        '429': { $ref: '#/components/responses/RateLimited' }
         '500': { $ref: '#/components/responses/Error' }
         '503': { description: 'NOT_READY after a crash, until the process exits (OBS-37)', $ref: '#/components/responses/Error' }
   /me/email:
@@ -125,6 +126,7 @@ paths:
         '401': { description: 'Wrong currentPassword (INVALID_CREDENTIALS, SET-4) or no valid token (UNAUTHORIZED, AUTH-7)', $ref: '#/components/responses/Error' }
         '409': { $ref: '#/components/responses/Error' }
         '423': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/RateLimited' }
         '500': { $ref: '#/components/responses/Error' }
         '503': { description: 'NOT_READY after a crash, until the process exits (OBS-37)', $ref: '#/components/responses/Error' }
   /me/password:
@@ -146,6 +148,7 @@ paths:
         '400': { $ref: '#/components/responses/Error' }
         '401': { $ref: '#/components/responses/Error' }
         '423': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/RateLimited' }
         '500': { $ref: '#/components/responses/Error' }
         '503': { description: 'NOT_READY after a crash, until the process exits (OBS-37)', $ref: '#/components/responses/Error' }
   /me/profile:
@@ -165,6 +168,7 @@ paths:
         '200': { $ref: '#/components/responses/UserOnly' }
         '400': { $ref: '#/components/responses/Error' }
         '401': { $ref: '#/components/responses/Unauthorized' }
+        '429': { $ref: '#/components/responses/RateLimited' }
         '500': { $ref: '#/components/responses/Error' }
         '503': { description: 'NOT_READY after a crash, until the process exits (OBS-37)', $ref: '#/components/responses/Error' }
   /accounts:
@@ -184,6 +188,7 @@ paths:
                 properties:
                   accounts: { type: array, items: { $ref: '#/components/schemas/Account' } }
         '401': { $ref: '#/components/responses/Unauthorized' }
+        '429': { $ref: '#/components/responses/RateLimited' }
         '500': { $ref: '#/components/responses/Error' }
         '503': { description: 'NOT_READY after a crash, until the process exits (OBS-37)', $ref: '#/components/responses/Error' }
   /accounts/{id}/deposit:
@@ -199,6 +204,7 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/Error' }
         '409': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/RateLimited' }
         '500': { $ref: '#/components/responses/Error' }
         '503': { description: 'NOT_READY after a crash, until the process exits (OBS-37)', $ref: '#/components/responses/Error' }
   /accounts/{id}/withdraw:
@@ -215,6 +221,7 @@ paths:
         '404': { $ref: '#/components/responses/Error' }
         '409': { $ref: '#/components/responses/Error' }
         '422': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/RateLimited' }
         '500': { $ref: '#/components/responses/Error' }
         '503': { description: 'NOT_READY after a crash, until the process exits (OBS-37)', $ref: '#/components/responses/Error' }
   /accounts/{id}/transactions:
@@ -236,6 +243,7 @@ paths:
                   transactions: { type: array, maxItems: 50, items: { $ref: '#/components/schemas/Transaction' } }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/RateLimited' }
         '500': { $ref: '#/components/responses/Error' }
         '503': { description: 'NOT_READY after a crash, until the process exits (OBS-37)', $ref: '#/components/responses/Error' }
 components:
@@ -246,7 +254,7 @@ components:
       description: Request ID (OBS-1). Echoes a well-formed incoming X-Request-Id (1-64 chars of A-Z a-z 0-9 . _ -), else a new UUID.
       schema: { type: string, pattern: '^[A-Za-z0-9._-]{1,64}$' }
     Retry-After:
-      description: Whole seconds until the rate-limit window resets (OBS-30)
+      description: Whole seconds until the rate-limit window resets (OBS-30, RL-1, RL-2)
       schema: { type: integer, minimum: 1 }
   parameters:
     RequestId: { name: X-Request-Id, in: header, required: false, description: Optional client request ID (OBS-1), schema: { type: string } }
@@ -303,7 +311,7 @@ components:
               account: { $ref: '#/components/schemas/Account' }
               transaction: { $ref: '#/components/schemas/Transaction' }
     RateLimited:
-      description: Too many requests from this IP (OBS-30)
+      description: Too many requests from this IP (OBS-30, RL-1, RL-2)
       headers:
         Retry-After: { $ref: '#/components/headers/Retry-After' }
         X-Request-Id: { $ref: '#/components/headers/X-Request-Id' }

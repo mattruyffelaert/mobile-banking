@@ -39,7 +39,7 @@ capability is added as a feature spec in `specs/features/`.
 - **NFR-6** Every API request gets a request ID, returned in `X-Request-Id` and present on every JSON log line for that request. Server errors are logged with a stack trace. Logs never contain passwords, tokens or request bodies (OBS-1 to OBS-11). The mobile app shows the request ID under API errors so support can find the log lines (OBS-38).
 - **NFR-7** Liveness never depends on the database; readiness does. A database outage takes API pods out of traffic but does not restart them (OBS-12 to OBS-15).
 - **NFR-8** The API exposes request rate, errors and latency per route plus banking counters to Prometheus, and Grafana alerts when the 5xx rate is above 2% over 5 minutes (with at least 20 requests), p95 latency is above 500 ms over 10 minutes, or the API is not ready for 1 minute (OBS-16 to OBS-29).
-- **NFR-9** `/auth/login` and `/auth/register` are rate limited per client IP, with `429 RATE_LIMITED` and `Retry-After` (OBS-30 to OBS-33).
+- **NFR-9** `/auth/login`, `/auth/register`, `/accounts` and `/me` are rate limited per client IP, with `429 RATE_LIMITED` and `Retry-After` (OBS-30 to OBS-33, RL-1 to RL-5).
 - **NFR-10** The API drains and shuts down within 30 seconds of `SIGTERM`, and after a crash it answers new requests with 503 and exits (OBS-34 to OBS-37).
 
 ## Future ideas (not yet specced)

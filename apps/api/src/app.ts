@@ -10,12 +10,12 @@ import { logger as defaultLogger, type Logger } from './logger.js';
 import { recordRequest } from './metrics.js';
 import { authRateLimit, type RateLimitOptions } from './rate-limit.js';
 import { authRouter } from './auth/routes.js';
-import { meRouter } from './me/routes.js';
-import { accountsRouter } from './accounts/routes.js';
+import { createMeRouter } from './me/routes.js';
+import { createAccountsRouter } from './accounts/routes.js';
 
 export interface AppOptions {
   logger?: Logger;
-  /** OBS-32: overrides the RATE_LIMIT_* settings; each app has its own limiter state. */
+  /** OBS-32, RL-4: overrides the RATE_LIMIT_* settings; each app has its own limiter state. */
   rateLimit?: RateLimitOptions;
   /** OBS-33: overrides TRUST_PROXY. */
   trustProxy?: TrustProxy;
@@ -43,8 +43,8 @@ export function createApp(options: AppOptions = {}) {
 
   app.use(healthRouter);
   mount(app, '/auth', authRouter);
-  mount(app, '/me', meRouter);
-  mount(app, '/accounts', accountsRouter);
+  mount(app, '/me', createMeRouter(options.rateLimit));
+  mount(app, '/accounts', createAccountsRouter(options.rateLimit));
 
   app.use(() => {
     throw errors.notFound('Route');

@@ -2,6 +2,7 @@
 
 Newest first. One line per spec change that reached `main`.
 
+- 2026-12-31 — RL (new): `/accounts` (120 per minute) and `/me` (60 per minute) are rate limited per client IP before authentication, with `429 RATE_LIMITED` and `Retry-After` (CodeQL `js/missing-rate-limiting`). NFR-9 extended.
 - 2026-12-31 — OBS-29: the Grafana host port defaults to 3000 and can be moved with `GRAFANA_PORT` (local dev tooling; no behavior change).
 - 2026-12-30 — OBS-38: the mobile app shows the request ID (`Reference: <id>`) under API errors.
 - 2026-12-30 — OBS: observability and safe shutdown implemented (request IDs, JSON logs, /livez and /readyz, Prometheus metrics, Grafana dashboard and alerts, /auth rate limit, bounded shutdown).
