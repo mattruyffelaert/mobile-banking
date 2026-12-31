@@ -1,4 +1,5 @@
-# Run before each API rollout (CI applies it, waits for completion, then updates the Deployment).
+# Run before each API rollout: apply it, wait for it to complete, then update the Deployment.
+# A Job's pod template is immutable, so delete the previous Job before applying a new image.
 apiVersion: batch/v1
 kind: Job
 metadata:
@@ -12,7 +13,7 @@ spec:
       restartPolicy: OnFailure
       containers:
         - name: migrate
-          image: ghcr.io/your-org/mobilebank-api-migrator:latest
+          image: ghcr.io/mattruyffelaert/mobilebank-api-migrator:latest
           env:
             - name: DATABASE_URL
               valueFrom: { secretKeyRef: { name: mobilebank-secrets, key: DATABASE_URL } }
