@@ -5,7 +5,7 @@
 | ID prefix | `OBS` |
 | Status | Implemented |
 | Owner | Droid (TASK-6) for mattruyffelaert |
-| Tiers touched | api / infra |
+| Tiers touched | api / infra / mobile |
 
 ## Problem
 When the API fails today, nobody can see it. Errors are logged as one plain line with
@@ -203,6 +203,16 @@ that names the dashboard. Thresholds live only in those files.
 Tests drive shutdown through a module with injectable signals, timers, `exit` and
 logger; `server.ts` only wires it up.
 
+### Mobile app
+- **OBS-38** When an API call fails with an HTTP error response, the mobile app shows the
+  response's `X-Request-Id` under the error message as `Reference: <id>`, as selectable
+  text so the user can copy it for support. This applies everywhere the app shows an API
+  error inline: Sign in, Register, Accounts, Move money and Settings. The reference is
+  shown only when the header is well formed (the OBS-1 pattern); otherwise, and for
+  network errors (no response) and the app's own form checks, only the message is shown.
+  Successful responses show nothing. Added 2026-12-30 as the approved follow-up (PR 4).
+  Tests: `apps/mobile/__tests__`.
+
 ## API changes
 `specs/api/openapi.yaml`:
 - Add `GET /livez` (200) and `GET /readyz` (200, 503 `NOT_READY`). Mark `GET /health`
@@ -220,9 +230,11 @@ logger; `server.ts` only wires it up.
 None. No migration.
 
 ## UI changes
-None. The mobile app already shows the API's `error.message`, so a 429 appears as an
-inline error on the Login and Register screens. Known gap: a 502 or 503 from a proxy
-when no API pod is ready has no NFR-4 body, and the app shows "Request failed".
+The mobile app already shows the API's `error.message`, so a 429 appears as an inline
+error on the Login and Register screens. OBS-38 adds a `Reference: <id>` line under API
+errors on every screen. Known gap: a 502 or 503 from a proxy when no API pod is ready
+has no NFR-4 body, and the app shows "Request failed" (with a reference only if the
+proxy passed the API's `X-Request-Id` through).
 
 ## Out of scope
 - Tracing (Tempo) and crash reporting from the mobile app (Grafana Faro): a later step.
@@ -233,17 +245,15 @@ when no API pod is ready has no NFR-4 body, and the app shows "Request failed".
 - A shared rate-limit store across replicas (Redis or Postgres).
 - Oversized or malformed bodies returning 500 instead of 4xx (issue #9). Until that is
   fixed, those client errors count toward `ApiHighErrorRate`.
-- Showing the request ID in the mobile app's error states. Approved as a follow-up: PR 4
-  adds it as a new OBS requirement.
 
-## Implementation plan (three PRs, in order)
+## Implementation plan (four PRs, in order)
 1. Request IDs, logs, health split, k8s probes: OBS-1 to OBS-10 and OBS-12 to OBS-15.
    Closes #7 and #10.
 2. `/metrics`, the Compose observability stack, dashboard and alert rules: OBS-16 to
    OBS-29, plus OBS-11's `account locked` line (it shares the lockout hook with OBS-23).
 3. `/auth` rate limit and bounded shutdown: OBS-30 to OBS-37, plus OBS-11's
    `rate limited` line. Marks this spec Implemented and adds the CHANGELOG line.
-4. Follow-up: show the request ID on the mobile app's error states.
+4. Follow-up: show the request ID on the mobile app's error states (OBS-38).
 
 New dependencies: `pino` and `prom-client` only. Environment variables for OBS-32:
 `RATE_LIMIT_LOGIN_MAX`, `RATE_LIMIT_LOGIN_WINDOW_MS`, `RATE_LIMIT_REGISTER_MAX` and

@@ -23,14 +23,24 @@ export interface Transaction {
   createdAt: string;
 }
 
+// Same rule as the API's OBS-1 check, so a proxy can't put arbitrary text on screen.
+const WELL_FORMED_REQUEST_ID = /^[A-Za-z0-9._-]{1,64}$/;
+
 export class ApiError extends Error {
   constructor(
     public status: number,
     public code: string,
     message: string,
+    /** OBS-38: the response's X-Request-Id, shown to the user as a support reference. */
+    public requestId?: string,
   ) {
     super(message);
   }
+}
+
+function requestIdOf(res: Response): string | undefined {
+  const id = res.headers?.get?.('X-Request-Id');
+  return id && WELL_FORMED_REQUEST_ID.test(id) ? id : undefined;
 }
 
 type Options = { method?: string; body?: unknown; token?: string | null; headers?: Record<string, string> };
@@ -52,7 +62,7 @@ async function request<T>(path: string, { method = 'GET', body, token, headers =
   }
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
-    throw new ApiError(res.status, data?.error?.code ?? 'UNKNOWN', data?.error?.message ?? 'Request failed');
+    throw new ApiError(res.status, data?.error?.code ?? 'UNKNOWN', data?.error?.message ?? 'Request failed', requestIdOf(res));
   }
   return data as T;
 }

@@ -18,7 +18,7 @@ export default function Home() {
   const { token, user, signOut } = useSession();
   const [account, setAccount] = useState<Account | null>(null);
   const [txns, setTxns] = useState<Transaction[]>([]);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<Error | null>(null);
   const [refreshing, setRefreshing] = useState(false);
 
   // Load on mount/sign-in: a screen revealed by a Stack.Protected guard flip
@@ -35,7 +35,7 @@ export default function Home() {
       },
       (e: Error & { status?: number }) => {
         if (e.status === 401) signOut();
-        else setError(e.message);
+        else setError(e);
       },
     );
   }, [token, signOut]);
