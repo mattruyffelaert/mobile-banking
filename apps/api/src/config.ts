@@ -80,6 +80,44 @@ export function rateLimitConfig(env: Env = process.env) {
   };
 }
 
+/** AUTH-11: the browser origins allowed to call the API; `false` sends no CORS headers. */
+export type CorsOrigin = false | string[];
+
+/** AUTH-11: the Expo web dev server (`npx expo start --web`, scripts/dev.ps1). */
+export const DEV_CORS_ORIGINS = ['http://localhost:8081'];
+
+function isOrigin(entry: string): boolean {
+  let url: URL;
+  try {
+    url = new URL(entry);
+  } catch {
+    return false;
+  }
+  // Browsers send the serialized origin, so anything else (a path, a trailing slash, a default
+  // port, upper case) would never match a request.
+  return (url.protocol === 'http:' || url.protocol === 'https:') && url.origin === entry;
+}
+
+/**
+ * AUTH-11: a comma-separated list of exact origins. Unset means no CORS in production and the
+ * Expo web dev server elsewhere. `*` and `null` are refused: they would let any website call
+ * the API from a visitor's browser and read the answers.
+ */
+export function parseCorsOrigin(raw: string | undefined, env: Env = process.env): CorsOrigin {
+  const value = raw?.trim() ?? '';
+  if (value === '') return env.NODE_ENV === 'production' ? false : [...DEV_CORS_ORIGINS];
+  const entries = value.split(',').map((s) => s.trim());
+  for (const entry of entries) {
+    if (isOrigin(entry)) continue;
+    const wildcard = entry === '*' || entry.toLowerCase() === 'null';
+    throw new Error(
+      `CORS_ORIGIN must be a comma-separated list of origins written as browsers send them, such as https://app.example.com (scheme and host, a port only when it is not the default, no path or trailing slash), got "${entry}"` +
+        (wildcard ? `. ${entry} is refused: it lets any website call the API` : ''),
+    );
+  }
+  return [...new Set(entries)];
+}
+
 export type TrustProxy = false | number | string[];
 
 /** More hops than this would trust client-written X-Forwarded-For entries, like `true`. */
@@ -123,7 +161,7 @@ export const config = {
   maxFailedLogins: 5, // AUTH-6
   lockMinutes: 15, // AUTH-6
   maxAmountCents: 1_000_000, // TXN-4
-  corsOrigin: process.env.CORS_ORIGIN ?? '*',
+  corsOrigin: parseCorsOrigin(process.env.CORS_ORIGIN),
   readinessTimeoutMs: 2_000, // OBS-13
   rateLimit: rateLimitConfig(),
   trustProxy: parseTrustProxy(process.env.TRUST_PROXY),

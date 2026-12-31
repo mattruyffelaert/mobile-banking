@@ -2,6 +2,7 @@
 
 Newest first. One line per spec change that reached `main`.
 
+- 2026-12-31 — AUTH-11 (new): CORS allows only the origins in `CORS_ORIGIN` instead of `*`; unset means no CORS in production and `http://localhost:8081` elsewhere, and `*` or `null` stop startup (code scanning alert #1, CWE-942). The Docker dev stack sets it for its web app.
 - 2026-12-31 — OBS-29: the Grafana host port defaults to 3000 and can be moved with `GRAFANA_PORT` (local dev tooling; no behavior change).
 - 2026-12-30 — OBS-38: the mobile app shows the request ID (`Reference: <id>`) under API errors.
 - 2026-12-30 — OBS: observability and safe shutdown implemented (request IDs, JSON logs, /livez and /readyz, Prometheus metrics, Grafana dashboard and alerts, /auth rate limit, bounded shutdown).

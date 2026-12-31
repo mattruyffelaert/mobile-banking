@@ -1,7 +1,7 @@
 import express from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
-import { config, type TrustProxy } from './config.js';
+import { config, type CorsOrigin, type TrustProxy } from './config.js';
 import { errorHandler, errors } from './errors.js';
 import { healthRouter } from './health.js';
 import { mount, requestLogging } from './http-context.js';
@@ -19,6 +19,8 @@ export interface AppOptions {
   rateLimit?: RateLimitOptions;
   /** OBS-33: overrides TRUST_PROXY. */
   trustProxy?: TrustProxy;
+  /** AUTH-11: overrides CORS_ORIGIN. */
+  corsOrigin?: CorsOrigin;
 }
 
 export function createApp(options: AppOptions = {}) {
@@ -28,8 +30,8 @@ export function createApp(options: AppOptions = {}) {
   // First, so every response (including helmet/CORS/body-parser errors) gets a request ID.
   app.use(requestLogging(options.logger ?? defaultLogger, recordRequest));
   app.use(helmet());
-  // OBS-2
-  app.use(cors({ origin: config.corsOrigin, exposedHeaders: ['Idempotent-Replayed', 'X-Request-Id', 'Retry-After'] }));
+  // OBS-2, AUTH-11
+  app.use(cors({ origin: options.corsOrigin ?? config.corsOrigin, exposedHeaders: ['Idempotent-Replayed', 'X-Request-Id', 'Retry-After'] }));
   // OBS-37: after a crash only liveness keeps answering normally. After CORS so
   // browsers can read the 503.
   app.use((req, _res, next) => {

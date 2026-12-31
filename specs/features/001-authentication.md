@@ -31,6 +31,15 @@ Customers need a secure way to create an account and sign in from their phone.
   says what is wrong and how to generate a secret, and never prints the secret. Outside production
   the API starts with a warning instead, so tests and local development keep working; the setup
   scripts give each checkout a random local secret.
+- **AUTH-11** Browsers may call the API only from the origins listed in `CORS_ORIGIN`, a
+  comma-separated list of exact origins such as `https://app.example.com` (scheme, host, and a
+  port only when it is not the default). A request from a listed origin gets that origin back in
+  `Access-Control-Allow-Origin` (with `Vary: Origin`); any other origin gets no
+  `Access-Control-Allow-Origin`. When `CORS_ORIGIN` is unset, the API sends no CORS headers with
+  `NODE_ENV=production` and allows only the Expo web dev server (`http://localhost:8081`)
+  elsewhere. The API refuses to start when `CORS_ORIGIN` holds `*`, `null`, a path, or anything
+  else that is not an origin, and the error says what is wrong. Native apps send no `Origin`
+  header, so CORS does not affect them.
 
 ## API changes
 `POST /auth/register`, `POST /auth/login`, `GET /me`.
@@ -57,6 +66,11 @@ in secure storage (SecureStore on device, memory on web).
   a lock ends existing sessions is an open question below.
 - **Information leaks:** AUTH-5 hides whether an email exists; `423 ACCOUNT_LOCKED` reveals it
   (open question below). Startup errors about `JWT_SECRET` never print the value.
+- **Cross-origin access:** until AUTH-11 the API answered every website with
+  `Access-Control-Allow-Origin: *`. Tokens travel in the `Authorization` header, not cookies, so
+  another site could not use a signed-in session, but it could script `/auth/login` and
+  `/auth/register` from its visitors' browsers and read the answers. AUTH-11 limits browsers to
+  the listed origins.
 - **Client storage:** the token is kept in SecureStore on device and in memory on web
   (the web app uses localStorage today: issue #6).
 

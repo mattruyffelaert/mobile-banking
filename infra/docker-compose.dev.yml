@@ -4,6 +4,12 @@
 #   docker compose -f infra/docker-compose.yml -f infra/docker-compose.dev.yml up --build
 # Ports and secrets come from infra/.env; see infra/.env.example.
 services:
+  # AUTH-11: the API image runs with NODE_ENV=production, which sends no CORS headers unless
+  # CORS_ORIGIN lists the web app's origin.
+  api:
+    environment:
+      CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:${WEB_PORT:-8081}}
+
   # Creates demo@mobilebank.dev / Demo1234 once; does nothing if the user exists.
   seed:
     build: { context: ../apps/api, target: migrator }
